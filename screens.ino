@@ -61,12 +61,15 @@ void show_battery(int percent, bool chargingState) {
 
 void show_navigation_arrows() {
   draw_arrow_up(198, 70, colorGrey);
+  draw_bell_icon(196, 86, colorGrey);
   draw_arrow_down(198, 466, colorGrey);
+  draw_gear_icon(196, 440, colorGrey);
 #if SERVER_MONITOR_ENABLED
   draw_arrow_left(30, 282, colorGrey);
   draw_mini_server(22, 304, colorGrey, lastServerLedColor);
 #endif
   draw_arrow_right(374, 282, colorGrey);
+  draw_music_icon(366, 304, colorGrey);
 }
 
 void show_clock_page() {

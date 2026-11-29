@@ -19,10 +19,12 @@
 #include <HTTPClient.h>
 #include <WiFiClientSecure.h>
 #endif
+#include <NimBLEDevice.h>
 
 HWCDC USBSerial;
 SensorPCF85063 rtc;
 XPowersPMU power;
+static NimBLEServer *pServer;
 
 // Cria a comunicação com a tela (QSPI, pinos do pin_config.h)
 Arduino_DataBus *bus = new Arduino_ESP32QSPI(
@@ -96,6 +98,8 @@ unsigned long lastChargeCheck = 0;          // momento da última checagem do ca
 int currentPage = 0;                        // página atualmente exibida na tela
 unsigned long lastBatteryUpdateMillis = 0;  // momento da última atualização da bateria
 int lastDisplayedMinute = 60;               // último minuto exibido na tela
+volatile uint16_t iphoneConnHandle = BLE_HS_CONN_HANDLE_NONE;
+volatile bool bluetoothIconPending = false;  // o ícone do Bluetooth precisa ser redesenhado?
 
 int read_touch_x() {
   return FT3168->IIC_Read_Device_Value(FT3168->Arduino_IIC_Touch::Value_Information::TOUCH_COORDINATE_X);
@@ -153,11 +157,14 @@ void setup(void) {
   lastScreenRefresh = millis();  // inicia o timer da tela
 
   wasCharging = power.isCharging();
+
+  // Liga o Bluetooth e começa a anunciar
+  setup_ble();
 }
 
 void loop() {
-  // Dorme enquanto a tela está apagada (acorda com toque ou a cada 2s)
-  if (!screenOn) {
+  // Dorme enquanto a tela está apagada e o iPhone não está conectado (acorda com toque ou a cada 2s; se estiver conectado, fica acordado pra não perder a conexão)
+  if (!screenOn && (iphoneConnHandle == BLE_HS_CONN_HANDLE_NONE)) {
     esp_sleep_enable_timer_wakeup(2000000ULL);                    // acorda depois de 2s
     gpio_wakeup_enable((gpio_num_t)TP_INT, GPIO_INTR_LOW_LEVEL);  // acorda quando o pino do toque for pra LOW
     esp_sleep_enable_gpio_wakeup();                               // liga o "despertador por pino"
@@ -177,6 +184,7 @@ void loop() {
         if (!screenOn) {
           gfx->displayOn();  // liga a tela
           show_clock_page();
+          show_status_bar();
           screenOn = true;
         }
         lastScreenRefresh = millis();
@@ -222,6 +230,12 @@ void loop() {
       lastPercent = percent;
       lastChargingState = chargingState;
     }
+  }
+
+  // Atualiza o ícone do Bluetooth
+  if (bluetoothIconPending) {
+    bluetoothIconPending = false;
+    update_bluetooth_icon();
   }
 
   // Cuida do deslize

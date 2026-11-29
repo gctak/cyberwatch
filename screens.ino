@@ -36,8 +36,7 @@ void show_time() {
 }
 
 void show_status_bar() {
-  gfx->fillRect(60, 38, 14, 22, BLACK);  // apaga a área do bluetooth
-  draw_bluetooth_icon(60, 38, colorRed);
+  update_bluetooth_icon();
   update_wifi_icon();
 }
 

@@ -1,6 +1,6 @@
 # CyberWatch
 
-A DIY smartwatch project powered by the ESP32-C6, featuring a custom AMOLED interface, Wi-Fi connectivity, and real-time clock synchronization.
+A DIY smartwatch project powered by the ESP32-C6, featuring a custom AMOLED interface, Wi-Fi and Bluetooth LE connectivity, and real-time clock synchronization.
 
 > [!NOTE]
 > **Project Status:** 🚧 Work in progress.
@@ -35,6 +35,7 @@ The project uses the following libraries:
 | ---------------- | ------- |
 | Arduino_DriveBus | 1.0.1   |
 | Arduino_GFX      | 1.6.0   |
+| NimBLE-Arduino   | 2.5.2   |
 | SensorLib        | 0.3.1   |
 | XPowersLib       | 0.3.0   |
 
@@ -55,6 +56,7 @@ Documents/
     └── libraries/
         ├── Arduino_DriveBus/
         ├── Arduino_GFX/
+        ├── NimBLE-Arduino/
         ├── SensorLib/
         └── XPowersLib/
 ```
@@ -68,9 +70,23 @@ Restart the Arduino IDE after installing the libraries.
 
 For additional installation and hardware configuration instructions, refer to the [official Waveshare documentation](https://docs.waveshare.com/ESP32-C6-Touch-AMOLED-2.06).
 
+### Board Settings
+
+In the Arduino IDE, select the board and set these options under **Tools**:
+
+| Option           | Value                           |
+| ---------------- | ------------------------------- |
+| Flash Size       | 16MB (128Mb)                    |
+| Partition Scheme | 16M Flash (3MB APP/9.9MB FATFS) |
+
+> [!IMPORTANT]
+> The default partition scheme only leaves about 1.25 MB for the program, and CyberWatch does not fit in it
+> (you will get a `text section exceeds available space in board` error).
+> These options may reset when you reopen the IDE or switch sketches.
+
 ## Setup
 
-1. Install the required libraries and configure the ESP32-C6 board in Arduino IDE.
+1. Install the required libraries and configure the ESP32-C6 board in Arduino IDE (see [Board Settings](#board-settings)).
 2. Copy `secrets.example.h` to `secrets.h`.
 3. Open `secrets.h` and fill in your home Wi-Fi and mobile hotspot credentials.
 4. Copy `config.example.h` to `config.h` (required, even if you don't use the server monitor).
@@ -87,7 +103,8 @@ For additional installation and hardware configuration instructions, refer to th
 
 An optional second page that checks whether a web server is online. Swipe right from the clock page to open it.
 
-Each time the page is opened, CyberWatch connects to Wi-Fi, sends an HTTPS request to the configured URL and shows the result:
+Each time the page is opened, CyberWatch connects to Wi-Fi, sends an HTTPS request to the configured URL and shows the result.
+The check runs in the background, so the watch stays responsive (touch, swipes and clock updates) while waiting:
 
 | Status       | LED       | Meaning                                                      |
 | ------------ | --------- | ------------------------------------------------------------ |
@@ -138,8 +155,9 @@ UI elements are manually positioned using `setCursor(x, y)` from the Arduino_GFX
 - Automatic screen timeout, reset by any touch or swipe
 - Battery indicator with charging (green + bolt) and low battery (yellow) states
 - Power-up sound and screen wake when the charger is connected
-- Light sleep while the screen is off (wakes on touch or every 2 s)
+- Light sleep while the screen is off and no iPhone is connected (wakes on touch or every 2 s)
 - Wi-Fi icon shown only while connected
+- Bluetooth LE connection with iPhone (secure pairing, green icon while connected)
 
 ## Development
 

@@ -7,11 +7,6 @@ bool connect_wifi(const char *ssid, const char *password) {
   delay(100);
   WiFi.begin(ssid, password);  // 2º: começa a nova, do zero
   while (WiFi.status() != WL_CONNECTED && attempts < 20) {
-
-    if (currentPage == 0) {
-      show_time();
-    }
-
     delay(500);
     attempts += 1;
   }
@@ -28,7 +23,7 @@ bool connect_any() {
     USBSerial.printf("(%lu) Connected to: %s\n", millis(), WiFi.SSID().c_str());
   }
 
-  update_wifi_icon();
+  wifiIconPending = true;
 
   return connected;
 }
@@ -36,7 +31,7 @@ bool connect_any() {
 void disconnect_wifi() {
   WiFi.disconnect(true);
   WiFi.mode(WIFI_OFF);
-  update_wifi_icon();
+  wifiIconPending = true;
 }
 
 void update_wifi_icon() {

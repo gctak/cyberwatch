@@ -79,7 +79,6 @@ uint16_t colorYellow = gfx->color565(0xFF, 0xD6, 0x0A);
 uint16_t colorRed = gfx->color565(0xCD, 0x2C, 0x25);
 uint16_t colorGrey = gfx->color565(0x60, 0x60, 0x66);
 uint16_t colorWhite = gfx->color565(0xD8, 0xD8, 0xDD);
-uint16_t lastServerLedColor = colorGrey;
 unsigned long lastMillis = 0;               // momento da última atualização da tela
 unsigned long lastWarningMillis = 0;        // momento do último aviso
 unsigned long lastTouchMillis = 0;          // momento do último toque -> detecta o duplo
@@ -100,6 +99,13 @@ unsigned long lastBatteryUpdateMillis = 0;  // momento da última atualização 
 int lastDisplayedMinute = 60;               // último minuto exibido na tela
 volatile uint16_t iphoneConnHandle = BLE_HS_CONN_HANDLE_NONE;
 volatile bool bluetoothIconPending = false;  // o ícone do Bluetooth precisa ser redesenhado?
+volatile bool wifiIconPending = false;       // o ícone do WiFi precisa ser redesenhado?
+#if SERVER_MONITOR_ENABLED
+volatile bool serverCheckPending = false;               // verificação do servidor pendente
+volatile bool serverResultPending = false;              // resultado aguardando exibição
+volatile uint16_t lastServerLedColor = colorGrey;       // cor que representa o estado atual do servidor
+const char *volatile lastServerStatus = "CHECKING...";  // texto que representa o estado atual do servidor
+#endif
 
 int read_touch_x() {
   return FT3168->IIC_Read_Device_Value(FT3168->Arduino_IIC_Touch::Value_Information::TOUCH_COORDINATE_X);
@@ -160,6 +166,14 @@ void setup(void) {
 
   // Liga o Bluetooth e começa a anunciar
   setup_ble();
+
+  // Cria a task pra checar o servidor
+  #if SERVER_MONITOR_ENABLED
+  BaseType_t serverTaskCreationResult = xTaskCreate(check_server_task, "check_server", 8192, nullptr, 1, nullptr);
+  if (serverTaskCreationResult != pdPASS) {
+    USBSerial.printf("(%lu) [ERROR] Failed to create server check task.\n", millis());
+  } 
+  #endif
 }
 
 void loop() {
@@ -237,6 +251,22 @@ void loop() {
     bluetoothIconPending = false;
     update_bluetooth_icon();
   }
+
+  // Atualiza o ícone do WiFi
+  if (wifiIconPending) {
+    wifiIconPending = false;
+    update_wifi_icon();
+  }
+  
+  // Mostra o resultado da verificação do servidor (só se ainda estiver na página dele)
+  #if SERVER_MONITOR_ENABLED
+  if (serverResultPending) {
+    serverResultPending = false;
+    if (currentPage == 1) {
+      show_server_result();
+    }
+  }
+  #endif
 
   // Cuida do deslize
   // (xCourse > 100) = deslizou pra direita

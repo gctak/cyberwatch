@@ -113,6 +113,8 @@ volatile bool isPlaying = false;                                   // indica se 
 volatile bool mediaUpdatePending = false;                          // indica que há informações de mídia aguardando atualização na tela
 volatile bool servicesSearchPending = false;                       // indica se a busca pelos serviços BLE está pendente
 NimBLERemoteCharacteristic *volatile pAmsRemoteCommand = nullptr;  // ponteiro para a característica de controle da reprodução de mídia
+volatile unsigned long lastMediaUpdateTime = 0;                    // momento da última atualização da mídia
+const unsigned long MEDIA_DEBOUNCE_MS = 100;                       // espera depois da última mudança antes de mostrar a música (o nome e o artista chegam separados)
 
 int read_touch_x() {
   return FT3168->IIC_Read_Device_Value(FT3168->Arduino_IIC_Touch::Value_Information::TOUCH_COORDINATE_X);
@@ -342,9 +344,9 @@ void loop() {
     }
   }
 
-  // Mostra as informações da música (por enquanto só no Serial; vai virar o desenho da página)
-  if (mediaUpdatePending) {
+  // Mostra as informações da música
+  if (mediaUpdatePending && ((millis() - lastMediaUpdateTime) >= MEDIA_DEBOUNCE_MS)) {
     mediaUpdatePending = false;
-    USBSerial.printf("(%lu) [AMS] %s by %s | Status: %s\n", millis(), trackTitle, trackArtist, isPlaying ? "Playing":"Paused");
+    USBSerial.printf("(%lu) [AMS] %s by %s | Status: %s\n", millis(), trackTitle, trackArtist, isPlaying ? "Playing" : "Paused");
   }
 }

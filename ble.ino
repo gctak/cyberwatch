@@ -32,12 +32,17 @@ void on_ams_entity_update(NimBLERemoteCharacteristic* pChar, uint8_t* pData, siz
       USBSerial.printf("(%lu) [AMS] Empty playback info\n", millis());
       return;
     } 
-    isPlaying = (pData[3] == '1');
+    bool newIsPlaying = (pData[3] == '1');
+    if (newIsPlaying == isPlaying) {
+      return;
+    }
+    isPlaying = newIsPlaying;
   }
   else {
     USBSerial.printf("(%lu) [AMS] Unhandled Entity Update | Entity: %u | Attribute: %u\n", millis(), entity, attribute);
     return;
   }
+  lastMediaUpdateTime = millis();
   mediaUpdatePending = true;
 }
 

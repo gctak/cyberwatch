@@ -5,6 +5,10 @@ A DIY smartwatch project powered by the ESP32-C6, featuring a custom AMOLED inte
 > [!NOTE]
 > **Project Status:** 🚧 Work in progress.
 
+> [!IMPORTANT]
+> CyberWatch is designed to work with **iPhone**. Bluetooth features rely on Apple-specific services
+> (Apple Media Service and Apple Notification Center Service), which are not available on Android.
+
 ## Preview
 
 |             Normal             |                 Charging                  |                   Low battery                   |
@@ -24,6 +28,7 @@ This project is being developed for the **Waveshare ESP32-C6-Touch-AMOLED-2.06**
 - **Audio:** ES8311 codec with onboard speaker
 - **Development environment:** Arduino IDE
 - **Programming language:** C++
+- **Companion phone:** iPhone (iOS)
 
 **Official documentation:** [Waveshare ESP32-C6-Touch-AMOLED-2.06](https://docs.waveshare.com/ESP32-C6-Touch-AMOLED-2.06)
 

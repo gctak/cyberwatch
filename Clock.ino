@@ -67,11 +67,9 @@ int16_t powerUp[9600];  // som de power-up (0,3 s em estéreo)
 const char *WEEKDAYS[] = { "DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB" };
 const int BOLT_START[] = { 4, 3, 2, 1, 0, 2, 1, 0 };
 const int BOLT_LEN[] = { 2, 2, 2, 5, 5, 2, 2, 2 };
-#if SERVER_MONITOR_ENABLED
-const int PAGE_COUNT = 2;
-#else
-const int PAGE_COUNT = 1;
-#endif
+const int CLOCK_PAGE_ID = 0;
+const int SERVER_PAGE_ID = 1;
+const int MEDIA_PAGE_ID = 2;
 
 // Variáveis do relógio
 uint16_t colorGreen = gfx->color565(0x30, 0xD1, 0x58);
@@ -115,7 +113,7 @@ volatile bool servicesSearchPending = false;                       // indica se 
 NimBLERemoteCharacteristic *volatile pAmsRemoteCommand = nullptr;  // ponteiro para a característica de controle da reprodução de mídia
 volatile unsigned long lastMediaUpdateTime = 0;                    // momento da última atualização da mídia
 const unsigned long MEDIA_DEBOUNCE_MS = 100;                       // espera depois da última mudança antes de mostrar a música (o nome e o artista chegam separados)
-
+const int MIN_SWIPE_DISTANCE = 100;                                // distância mínima em pixels para reconhecer um deslize
 int read_touch_x() {
   return FT3168->IIC_Read_Device_Value(FT3168->Arduino_IIC_Touch::Value_Information::TOUCH_COORDINATE_X);
 }
@@ -226,7 +224,7 @@ void loop() {
   }
 
   // Atualiza a hora e a data
-  if ((millis() - lastMillis > 1000) && screenOn && currentPage == 0) {
+  if ((millis() - lastMillis > 1000) && screenOn && currentPage == CLOCK_PAGE_ID) {
     lastMillis = millis();
     RTC_DateTime datetime = rtc.getDateTime();
 
@@ -271,24 +269,27 @@ void loop() {
 #if SERVER_MONITOR_ENABLED
   if (serverResultPending) {
     serverResultPending = false;
-    if (currentPage == 1) {
+    if (currentPage == SERVER_PAGE_ID) {
       show_server_result();
     }
   }
 #endif
 
   // Cuida do deslize
-  // (xCourse > 100) = deslizou pra direita
-  // (xCourse < -100) = deslizou pra esquerda
   if ((isTouching) && ((millis() - lastWarningMillis) > 50)) {
     lastScreenRefresh = millis();  // reinicia o temporizador após qualquer toque
     int xCourse = xEnd - xStart;
-
-    if ((xCourse < -100) && (currentPage == 1) && screenOn) {  //estou na página do servidor e deslizei pra esquerda = volto pro relógio
+    bool swipedLeft = (xCourse < -MIN_SWIPE_DISTANCE);
+    bool swipedRight = (xCourse > MIN_SWIPE_DISTANCE);
+    if (swipedLeft && (currentPage == CLOCK_PAGE_ID) && screenOn) {
+      show_media_page();
+    } else if (swipedRight && (currentPage == MEDIA_PAGE_ID) && screenOn) {
       show_clock_page();
     }
 #if SERVER_MONITOR_ENABLED
-    else if ((xCourse > 100) && (currentPage + 1 < PAGE_COUNT) && screenOn) {  // estou na página do relógio e deslizei pra direita = vou pra página do servidor
+    else if (swipedLeft && (currentPage == SERVER_PAGE_ID) && screenOn) {
+      show_clock_page();
+    } else if (swipedRight && (currentPage == CLOCK_PAGE_ID) && screenOn) {
       show_server_page();
     }
 #endif
@@ -318,11 +319,11 @@ void loop() {
       if (!screenOn) {
         gfx->displayOn();
         screenOn = true;
-        if (currentPage == 0) {
+        if (currentPage == CLOCK_PAGE_ID) {
           show_clock_page();
         }
 #if SERVER_MONITOR_ENABLED
-        else if (currentPage == 1) {
+        else if (currentPage == SERVER_PAGE_ID) {
           show_server_page();
         }
 #endif

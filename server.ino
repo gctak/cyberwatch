@@ -40,7 +40,7 @@ void draw_server_unit(int y, uint16_t ledColor) {
 }
 
 void show_server_page() {
-  currentPage = 1;
+  currentPage = SERVER_PAGE_ID;
   gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);  //limpa
   draw_arrow_right(374, 282, colorGrey);
   uint16_t ledColor = colorGrey;

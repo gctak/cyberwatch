@@ -72,9 +72,15 @@ void show_navigation_arrows() {
 }
 
 void show_clock_page() {
-  currentPage = 0;
+  currentPage = CLOCK_PAGE_ID;
   gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
   show_date();
   show_time();
   show_navigation_arrows();
+}
+
+void show_media_page() {
+  currentPage = MEDIA_PAGE_ID;
+  gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
+  draw_arrow_left(30, 282, colorGrey);
 }

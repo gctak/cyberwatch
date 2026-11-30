@@ -1,6 +1,80 @@
 // CyberWatch - Copyright (C) 2026 Giovanna Cardoso Takingami
 // Licensed under the GNU GPL v3.0. See the LICENSE file for details.
 
+static NimBLEUUID amsServiceUUID("89D3502B-0F36-433A-8EF4-C502AD55F8DC");
+static NimBLEUUID amsRemoteCommandUUID("9B3C81D8-57B1-4A8A-B8DF-0E56F7CA51C2");
+static NimBLEUUID amsEntityUpdateUUID("2F7CABCE-808D-411F-9A0C-BB92BA96C102");
+
+const uint8_t AMS_TRACK_REQUEST[] = { 2, 0, 2 };  // solicita o artista e o título da música atual
+const uint8_t AMS_PLAYER_REQUEST[] = { 0, 1 };    // solicita as informações de reprodução de mídia
+
+void copy_ams_text(char* dest, const uint8_t* text, size_t textLength) {
+  size_t count = textLength <= TRACK_TEXT_SIZE - 1 ? textLength : TRACK_TEXT_SIZE - 1;
+  memcpy(dest, text, count);
+  dest[count] = '\0';
+}
+
+void on_ams_entity_update(NimBLERemoteCharacteristic* pChar, uint8_t* pData, size_t length, bool isNotify) {
+  if (length < 3) {
+    USBSerial.printf("(%lu) [AMS] Invalid Entity Update: payload too short (%zu bytes).\n", millis(), length);
+    return;
+  }
+  uint8_t entity = pData[0];
+  uint8_t attribute = pData[1];
+  size_t valueLength = length - 3;
+
+  if (entity == 2 && attribute == 2) {
+    copy_ams_text(trackTitle, pData + 3, valueLength);
+  } else if (entity == 2 && attribute == 0) {
+    copy_ams_text(trackArtist, pData + 3, valueLength);
+  } else if (entity == 0 && attribute == 1) {
+    if (valueLength == 0) {
+      USBSerial.printf("(%lu) [AMS] Empty playback info\n", millis());
+      return;
+    } 
+    isPlaying = (pData[3] == '1');
+  }
+  else {
+    USBSerial.printf("(%lu) [AMS] Unhandled Entity Update | Entity: %u | Attribute: %u\n", millis(), entity, attribute);
+    return;
+  }
+  mediaUpdatePending = true;
+}
+
+void setup_ams(NimBLEClient* pClient) {
+  NimBLERemoteService* pAmsService = pClient->getService(amsServiceUUID);  // procura a sala AMS
+  if (!pAmsService) {
+    USBSerial.printf("(%lu) [AMS] Service not found\n", millis());
+    return;
+  }
+  pAmsRemoteCommand = pAmsService->getCharacteristic(amsRemoteCommandUUID);
+  if (!pAmsRemoteCommand) {
+    USBSerial.printf("(%lu) [AMS] Remote Command characteristic not found\n", millis());
+    return;
+  }
+  NimBLERemoteCharacteristic* pAmsEntityUpdate = pAmsService->getCharacteristic(amsEntityUpdateUUID);
+  if (!pAmsEntityUpdate) {
+    USBSerial.printf("(%lu) [AMS] Entity Update characteristic not found\n", millis());
+    return;
+  }
+  bool amsEntityUpdateSubscribed = pAmsEntityUpdate->subscribe(true, on_ams_entity_update);
+  if (!amsEntityUpdateSubscribed) {
+    USBSerial.printf("(%lu) [AMS] Failed to subscribe to Entity Update characteristic\n", millis());
+    return;
+  }
+  bool amsTrackRequestSent = pAmsEntityUpdate->writeValue(AMS_TRACK_REQUEST, sizeof(AMS_TRACK_REQUEST), true);
+  if (!amsTrackRequestSent) {
+    USBSerial.printf("(%lu) [AMS] Failed to request track information\n", millis());
+    return;
+  }
+  bool amsPlayerRequestSent = pAmsEntityUpdate->writeValue(AMS_PLAYER_REQUEST, sizeof(AMS_PLAYER_REQUEST), true);
+  if (!amsPlayerRequestSent) {
+    USBSerial.printf("(%lu) [AMS] Failed to request player information\n", millis());
+    return;
+  }
+  USBSerial.printf("(%lu) [AMS] Ready\n", millis());
+}
+
 void update_bluetooth_icon() {
   gfx->fillRect(60, 38, 14, 22, BLACK);               // apaga a área do Bluetooth
   if (iphoneConnHandle != BLE_HS_CONN_HANDLE_NONE) {  // se o bluetooth estiver conectado
@@ -22,9 +96,13 @@ class ServerCallbacks : public NimBLEServerCallbacks {
     USBSerial.printf("(%lu) Client disconnected - start advertising\n", millis());
     iphoneConnHandle = BLE_HS_CONN_HANDLE_NONE;
     bluetoothIconPending = true;
-    //servicesSearchPending = false;
-    //pAmsRemoteCommand = nullptr;
+    servicesSearchPending = false;
+    pAmsRemoteCommand = nullptr;
     //pAncsControlPoint = nullptr;
+    trackTitle[0] = '\0';
+    trackArtist[0] = '\0';
+    isPlaying = false;
+    mediaUpdatePending = true;
     NimBLEDevice::startAdvertising();
   }
 
@@ -43,7 +121,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
     }
     iphoneConnHandle = connInfo.getConnHandle();
     bluetoothIconPending = true;
-    //servicesSearchPending = true;
+    servicesSearchPending = true;
     USBSerial.printf("(%lu) Secured connection to: %s\n", millis(), connInfo.getIdAddress().toString().c_str());
   }
 

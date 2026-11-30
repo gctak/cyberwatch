@@ -106,6 +106,13 @@ volatile bool serverResultPending = false;              // resultado aguardando 
 volatile uint16_t lastServerLedColor = colorGrey;       // cor que representa o estado atual do servidor
 const char *volatile lastServerStatus = "CHECKING...";  // texto que representa o estado atual do servidor
 #endif
+const int TRACK_TEXT_SIZE = 64;                                    // capacidade dos buffers de texto (63 bytes + '\0')
+char trackTitle[TRACK_TEXT_SIZE];                                  // título da música atual
+char trackArtist[TRACK_TEXT_SIZE];                                 // artista da música atual
+volatile bool isPlaying = false;                                   // indica se a música está sendo reproduzida
+volatile bool mediaUpdatePending = false;                          // indica que há informações de mídia aguardando atualização na tela
+volatile bool servicesSearchPending = false;                       // indica se a busca pelos serviços BLE está pendente
+NimBLERemoteCharacteristic *volatile pAmsRemoteCommand = nullptr;  // ponteiro para a característica de controle da reprodução de mídia
 
 int read_touch_x() {
   return FT3168->IIC_Read_Device_Value(FT3168->Arduino_IIC_Touch::Value_Information::TOUCH_COORDINATE_X);
@@ -167,13 +174,13 @@ void setup(void) {
   // Liga o Bluetooth e começa a anunciar
   setup_ble();
 
-  // Cria a task pra checar o servidor
-  #if SERVER_MONITOR_ENABLED
+// Cria a task pra checar o servidor
+#if SERVER_MONITOR_ENABLED
   BaseType_t serverTaskCreationResult = xTaskCreate(check_server_task, "check_server", 8192, nullptr, 1, nullptr);
   if (serverTaskCreationResult != pdPASS) {
     USBSerial.printf("(%lu) [ERROR] Failed to create server check task.\n", millis());
-  } 
-  #endif
+  }
+#endif
 }
 
 void loop() {
@@ -257,16 +264,16 @@ void loop() {
     wifiIconPending = false;
     update_wifi_icon();
   }
-  
-  // Mostra o resultado da verificação do servidor (só se ainda estiver na página dele)
-  #if SERVER_MONITOR_ENABLED
+
+// Mostra o resultado da verificação do servidor (só se ainda estiver na página dele)
+#if SERVER_MONITOR_ENABLED
   if (serverResultPending) {
     serverResultPending = false;
     if (currentPage == 1) {
       show_server_result();
     }
   }
-  #endif
+#endif
 
   // Cuida do deslize
   // (xCourse > 100) = deslizou pra direita
@@ -322,5 +329,22 @@ void loop() {
       lastScreenRefresh = millis();
     }
     wasCharging = chargingState;
+  }
+
+  // Verifica se a busca pode começar
+  if (servicesSearchPending) {
+    servicesSearchPending = false;
+    NimBLEClient *pClient = pServer->getClient(iphoneConnHandle);
+    if (!pClient) {
+      USBSerial.printf("(%lu) [BLE] Service discovery failed: client not found\n", millis());
+    } else {
+      setup_ams(pClient);
+    }
+  }
+
+  // Mostra as informações da música (por enquanto só no Serial; vai virar o desenho da página)
+  if (mediaUpdatePending) {
+    mediaUpdatePending = false;
+    USBSerial.printf("(%lu) [AMS] %s by %s | Status: %s\n", millis(), trackTitle, trackArtist, isPlaying ? "Playing":"Paused");
   }
 }

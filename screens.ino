@@ -79,8 +79,29 @@ void show_clock_page() {
   show_navigation_arrows();
 }
 
+void show_media_info() {
+  const int titleY = 192;
+  const int titleSize = 3;
+  gfx->fillRect(0, titleY, LCD_WIDTH, 32, BLACK);
+
+  int titleChars = strlen(trackTitle);
+  const char* titleEnding = "";
+  if (titleChars > 17) {
+    titleChars = 14;
+    titleEnding = "...";
+  }
+  int totalChars = titleChars + strlen(titleEnding);
+  int width = (6 * totalChars - 1) * titleSize;
+  int x = ((LCD_WIDTH - width) / 2) & ~1;
+  gfx->setTextSize(titleSize);
+  gfx->setTextColor(colorWhite, BLACK);
+  gfx->setCursor(x, titleY);
+  gfx->printf("%.*s%s", titleChars, trackTitle, titleEnding);
+}
+
 void show_media_page() {
   currentPage = MEDIA_PAGE_ID;
   gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
   draw_arrow_left(30, 282, colorGrey);
+  show_media_info();
 }

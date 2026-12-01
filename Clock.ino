@@ -348,6 +348,8 @@ void loop() {
   // Mostra as informações da música
   if (mediaUpdatePending && ((millis() - lastMediaUpdateTime) >= MEDIA_DEBOUNCE_MS)) {
     mediaUpdatePending = false;
-    USBSerial.printf("(%lu) [AMS] %s by %s | Status: %s\n", millis(), trackTitle, trackArtist, isPlaying ? "Playing" : "Paused");
+    if (currentPage == MEDIA_PAGE_ID) {  // só desenha se a página estiver aberta
+      show_media_info();
+    }
   }
 }

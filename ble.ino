@@ -8,10 +8,39 @@ static NimBLEUUID amsEntityUpdateUUID("2F7CABCE-808D-411F-9A0C-BB92BA96C102");
 const uint8_t AMS_TRACK_REQUEST[] = { 2, 0, 2 };  // solicita o artista e o título da música atual
 const uint8_t AMS_PLAYER_REQUEST[] = { 0, 1 };    // solicita as informações de reprodução de mídia
 
+char remove_accent(uint8_t code) {
+  if ((code >= 0x80) && (code <= 0x85)) return 'A';  // À Á Â Ã Ä Å → 'A'
+  if (code == 0x87) return 'C';                      // Ç → 'C'
+  if ((code >= 0x88) && (code <= 0x8B)) return 'E';  // È É Ê Ë → 'E'
+  if ((code >= 0x8C) && (code <= 0x8F)) return 'I';  // Ì Í Î Ï → 'I'
+  if (code == 0x91) return 'N';                      // Ñ → 'N'
+  if ((code >= 0x92) && (code <= 0x96)) return 'O';  // Ò Ó Ô Õ Ö → 'O'
+  if ((code >= 0x99) && (code <= 0x9C)) return 'U';  // Ù Ú Û Ü → 'U'
+  if ((code >= 0xA0) && (code <= 0xA5)) return 'a';  // à á â ã ä å  → 'a'
+  if (code == 0xA7) return 'c';                      // ç → 'c'
+  if ((code >= 0xA8) && (code <= 0xAB)) return 'e';  // è é ê ë → 'e'
+  if ((code >= 0xAC) && (code <= 0xAF)) return 'i';  // ì í î ï → 'i'
+  if (code == 0xB1) return 'n';                      // ñ → 'n'
+  if ((code >= 0xB2) && (code <= 0xB6)) return 'o';  // ò ó ô õ ö → 'o'
+  if ((code >= 0xB9) && (code <= 0xBC)) return 'u';  // ù ú û ü → 'u'
+  return '?';                                        // não está na tabela
+}
+
 void copy_ams_text(char* dest, const uint8_t* text, size_t textLength) {
-  size_t count = textLength <= TRACK_TEXT_SIZE - 1 ? textLength : TRACK_TEXT_SIZE - 1;
-  memcpy(dest, text, count);
-  dest[count] = '\0';
+  size_t writeIndex = 0;
+  for (size_t readIndex = 0; (readIndex < textLength) && (writeIndex < (TRACK_TEXT_SIZE - 1)); readIndex++) {
+    if (text[readIndex] == 0xC3) {
+      if (readIndex + 1 >= textLength) {  // o acento chegou cortado: não tem o segundo byte
+        break;
+      }
+      dest[writeIndex] = remove_accent(text[readIndex + 1]);
+      readIndex += 1;
+    } else {
+      dest[writeIndex] = text[readIndex];
+    }
+    writeIndex++;
+  }
+  dest[writeIndex] = '\0';
 }
 
 void on_ams_entity_update(NimBLERemoteCharacteristic* pChar, uint8_t* pData, size_t length, bool isNotify) {
@@ -31,14 +60,13 @@ void on_ams_entity_update(NimBLERemoteCharacteristic* pChar, uint8_t* pData, siz
     if (valueLength == 0) {
       USBSerial.printf("(%lu) [AMS] Empty playback info\n", millis());
       return;
-    } 
+    }
     bool newIsPlaying = (pData[3] == '1');
     if (newIsPlaying == isPlaying) {
       return;
     }
     isPlaying = newIsPlaying;
-  }
-  else {
+  } else {
     USBSerial.printf("(%lu) [AMS] Unhandled Entity Update | Entity: %u | Attribute: %u\n", millis(), entity, attribute);
     return;
   }

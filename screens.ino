@@ -80,23 +80,8 @@ void show_clock_page() {
 }
 
 void show_media_info() {
-  const int titleY = 192;
-  const int titleSize = 3;
-  gfx->fillRect(0, titleY, LCD_WIDTH, 32, BLACK);
-
-  int titleChars = strlen(trackTitle);
-  const char* titleEnding = "";
-  if (titleChars > 17) {
-    titleChars = 14;
-    titleEnding = "...";
-  }
-  int totalChars = titleChars + strlen(titleEnding);
-  int width = (6 * totalChars - 1) * titleSize;
-  int x = ((LCD_WIDTH - width) / 2) & ~1;
-  gfx->setTextSize(titleSize);
-  gfx->setTextColor(colorWhite, BLACK);
-  gfx->setCursor(x, titleY);
-  gfx->printf("%.*s%s", titleChars, trackTitle, titleEnding);
+  draw_centered_text(trackTitle, 192, 4, colorWhite);
+  draw_centered_text(trackArtist, 244, 2, colorGrey);
 }
 
 void show_media_page() {

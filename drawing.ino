@@ -32,3 +32,24 @@ void draw_even_arc(int cx, int cy, int r, uint16_t color) {
     gfx->fillRect((cx + d) & ~1, (cy - h) & ~1, 2, 2, color);
   }
 }
+
+void draw_centered_text(const char* text, int y, int fontSize, uint16_t color) {
+  int maxChars = (LCD_WIDTH / fontSize + 1) / 6;
+  int height = (7 * fontSize) & ~1;
+
+  gfx->fillRect(0, y, LCD_WIDTH, height, BLACK);
+
+  int textChars = strlen(text);
+  const char* textEnding = "";
+  if (textChars > maxChars) {
+    textChars = maxChars - 3;
+    textEnding = "...";
+  }
+  int totalChars = textChars + strlen(textEnding);
+  int width = (6 * totalChars - 1) * fontSize;
+  int x = ((LCD_WIDTH - width) / 2) & ~1;
+  gfx->setTextSize(fontSize);
+  gfx->setTextColor(color, BLACK);
+  gfx->setCursor(x, y);
+  gfx->printf("%.*s%s", textChars, text, textEnding);
+}

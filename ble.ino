@@ -35,6 +35,20 @@ void copy_ams_text(char* dest, const uint8_t* text, size_t textLength) {
       }
       dest[writeIndex] = remove_accent(text[readIndex + 1]);
       readIndex += 1;
+    } else if (text[readIndex] >= 0x80) {
+      size_t extraBytes = 0;
+      if (text[readIndex] >= 0xF0) {
+        extraBytes = 3;
+      } else if (text[readIndex] >= 0xE0) {
+        extraBytes = 2;
+      } else if (text[readIndex] >= 0xC0) {
+        extraBytes = 1;
+      }
+      if (readIndex + extraBytes >= textLength) {
+        break;
+      }
+      readIndex += extraBytes;
+      continue;
     } else {
       dest[writeIndex] = text[readIndex];
     }

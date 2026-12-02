@@ -39,10 +39,8 @@ void draw_arrow_right(int x, int y, uint16_t color) {
 void draw_mini_server(int x, int y, uint16_t color, uint16_t ledColor) {
   gfx->fillRect(x, y, 20, 8, color);
   gfx->fillRect(x + 2, y + 2, 16, 4, BLACK);
-
   gfx->fillRect(x, y + 10, 20, 8, color);
   gfx->fillRect(x + 2, y + 12, 16, 4, BLACK);
-
   gfx->fillRect(x + 8, y + 24, 4, 4, ledColor);
 }
 
@@ -68,4 +66,16 @@ void draw_gear_icon(int x, int y, uint16_t color) {
   gfx->fillRect(x + 0, y + 6, 2, 4, color);    // dente da esquerda
   gfx->fillRect(x + 14, y + 6, 2, 4, color);   // dente da direita
   gfx->fillRect(x + 6, y + 6, 4, 4, BLACK);    // furo
+}
+
+void draw_play_pause_button(int cx, int cy, int r, bool playing) {
+  fill_even_circle(cx, cy, r, colorWhite);
+  fill_even_circle(cx, cy, r - 4, BLACK);
+  int size = r - 8;
+  if (playing) {
+    draw_pause_icon((cx - size / 2) & ~1, (cy - size / 2) & ~1, size, colorWhite);
+  } else {
+    int nudge = size / 10;  // o ▶ "pesa" pra esquerda: empurra um pouco pra direita pra parecer centralizado
+    draw_play_icon(((cx - size / 2) + nudge) & ~1, (cy - size / 2) & ~1, size, colorWhite);
+  }
 }

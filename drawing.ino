@@ -53,3 +53,17 @@ void draw_centered_text(const char* text, int y, int fontSize, uint16_t color) {
   gfx->setCursor(x, y);
   gfx->printf("%.*s%s", textChars, text, textEnding);
 }
+
+void draw_play_icon(int x, int y, int h, uint16_t color) {
+  for (int dx = 0; dx < h; dx += 2) {
+    int inset = (dx / 2) & ~1;
+    gfx->fillRect(x + dx, y + inset, 2, h - (2 * inset), color);
+  }
+}
+
+void draw_pause_icon(int x, int y, int h, uint16_t color) {
+  int barWidth = (h * 3 / 8) & ~1;
+  int gap = h - (barWidth * 2);
+  gfx->fillRect(x, y, barWidth, h, color);
+  gfx->fillRect(x + gap + barWidth, y, barWidth, h, color);
+}

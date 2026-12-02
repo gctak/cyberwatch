@@ -82,6 +82,7 @@ void show_clock_page() {
 void show_media_info() {
   draw_centered_text(trackTitle, 192, 4, colorWhite);
   draw_centered_text(trackArtist, 244, 2, colorGrey);
+  draw_play_pause_button(205, 366, 48, isPlaying);
 }
 
 void show_media_page() {
@@ -89,4 +90,5 @@ void show_media_page() {
   gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
   draw_arrow_left(30, 282, colorGrey);
   show_media_info();
+  draw_play_icon(190, 346, 40, colorWhite);
 }

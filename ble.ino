@@ -26,6 +26,8 @@ char remove_accent(uint8_t code) {
   return '?';                                        // não está na tabela
 }
 
+// Copia um texto do AMS (UTF-8) pra caixa: tira os acentos, ignora símbolos que a fonte
+// não tem, para no "•" e tira os espaços do final. Nunca passa do tamanho da caixa.
 void copy_ams_text(char* dest, const uint8_t* text, size_t textLength) {
   size_t writeIndex = 0;
   for (size_t readIndex = 0; (readIndex < textLength) && (writeIndex < (TRACK_TEXT_SIZE - 1)); readIndex++) {
@@ -35,7 +37,10 @@ void copy_ams_text(char* dest, const uint8_t* text, size_t textLength) {
       }
       dest[writeIndex] = remove_accent(text[readIndex + 1]);
       readIndex += 1;
-    } else if (text[readIndex] >= 0x80) {
+    } else if ((text[readIndex] == 0xE2) && (readIndex + 2 < textLength) && (text[readIndex + 1] == 0x80) && (text[readIndex + 2] == 0xA2)) {
+      break;
+    }
+    else if (text[readIndex] >= 0x80) {  // "•": o resto é informação extra do app (ex.: "• Vídeo disponível")
       size_t extraBytes = 0;
       if (text[readIndex] >= 0xF0) {
         extraBytes = 3;
@@ -53,6 +58,9 @@ void copy_ams_text(char* dest, const uint8_t* text, size_t textLength) {
       dest[writeIndex] = text[readIndex];
     }
     writeIndex++;
+  }
+  while (writeIndex > 0 && dest[writeIndex - 1] == ' ') {  // tira os espaços que sobraram no final
+    writeIndex--;
   }
   dest[writeIndex] = '\0';
 }

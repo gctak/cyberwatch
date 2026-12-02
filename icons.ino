@@ -76,6 +76,18 @@ void draw_play_pause_button(int cx, int cy, int r, bool playing) {
     draw_pause_icon((cx - size / 2) & ~1, (cy - size / 2) & ~1, size, colorWhite);
   } else {
     int nudge = size / 10;  // o ▶ "pesa" pra esquerda: empurra um pouco pra direita pra parecer centralizado
-    draw_play_icon(((cx - size / 2) + nudge) & ~1, (cy - size / 2) & ~1, size, colorWhite);
+    draw_right_triangle(((cx - size / 2) + nudge) & ~1, (cy - size / 2) & ~1, size, colorWhite);
   }
+}
+
+void draw_previous_icon(int x, int y, int h, uint16_t color) {
+  int barWidth = (h / 8) & ~1;
+  gfx->fillRect(x, y, barWidth, h, color);
+  draw_left_triangle(x + barWidth, y, h, color);
+}
+
+void draw_next_icon(int x, int y, int h, uint16_t color) {
+  int barWidth = (h / 8) & ~1;
+  draw_right_triangle(x, y, h, color);
+  gfx->fillRect(x + h, y, barWidth, h, color);
 }

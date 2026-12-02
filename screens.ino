@@ -89,6 +89,9 @@ void show_media_page() {
   currentPage = MEDIA_PAGE_ID;
   gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
   draw_arrow_left(30, 282, colorGrey);
+  const int skipSize = 32;
+  const int skipWidth = skipSize + ((skipSize / 8) & ~1);
+  draw_previous_icon((89 - skipWidth / 2) & ~1, (366 - skipSize / 2) & ~1, skipSize, colorWhite);
+  draw_next_icon((321 - skipWidth / 2) & ~1, (366 - skipSize / 2) & ~1, skipSize, colorWhite);
   show_media_info();
-  draw_play_icon(190, 346, 40, colorWhite);
 }

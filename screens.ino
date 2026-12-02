@@ -79,19 +79,29 @@ void show_clock_page() {
   show_navigation_arrows();
 }
 
-void show_media_info() {
-  draw_centered_text(trackTitle, 192, 4, colorWhite);
-  draw_centered_text(trackArtist, 244, 2, colorGrey);
-  draw_play_pause_button(205, 366, 48, isPlaying);
-}
-
 void show_media_page() {
   currentPage = MEDIA_PAGE_ID;
   gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
   draw_arrow_left(30, 282, colorGrey);
   const int skipSize = 32;
   const int skipWidth = skipSize + ((skipSize / 8) & ~1);
-  draw_previous_icon((89 - skipWidth / 2) & ~1, (366 - skipSize / 2) & ~1, skipSize, colorWhite);
-  draw_next_icon((321 - skipWidth / 2) & ~1, (366 - skipSize / 2) & ~1, skipSize, colorWhite);
+  draw_previous_icon((MEDIA_PREVIOUS_X - skipWidth / 2) & ~1, (MEDIA_BUTTONS_Y - skipSize / 2) & ~1, skipSize, colorWhite);
+  draw_next_icon((MEDIA_NEXT_X - skipWidth / 2) & ~1, (MEDIA_BUTTONS_Y - skipSize / 2) & ~1, skipSize, colorWhite);
   show_media_info();
+}
+
+void show_media_info() {
+  draw_centered_text(trackTitle, 192, 4, colorWhite);
+  draw_centered_text(trackArtist, 244, 2, colorGrey);
+  draw_play_pause_button(MEDIA_PLAY_X, MEDIA_BUTTONS_Y, MEDIA_PLAY_RADIUS, isPlaying);
+}
+
+void handle_media_tap(int x, int y) {
+  if (is_touch_inside(x, y, MEDIA_PLAY_X, MEDIA_BUTTONS_Y, MEDIA_PLAY_RADIUS)) {
+    send_ams_command(2);  // Toggle Play/Pause
+  } else if (is_touch_inside(x, y, MEDIA_NEXT_X, MEDIA_BUTTONS_Y, MEDIA_SKIP_TOUCH_SIZE)) {
+    send_ams_command(3);  // Next Track
+  } else if (is_touch_inside(x, y, MEDIA_PREVIOUS_X, MEDIA_BUTTONS_Y, MEDIA_SKIP_TOUCH_SIZE)) {
+    send_ams_command(4);  // Previous Track
+  }
 }

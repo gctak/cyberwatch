@@ -86,7 +86,8 @@ int lastDisplayedDay = 0;                   // último dia exibido na tela
 int lastPercent = 101;                      // última porcentagem de bateria exibida
 bool lastChargingState = false;             // último estado de carregamento registrado para usar na bateria
 bool isTouching = false;                    // há um toque ativo na tela?
-int xStart = 0;                             // posição X  inicial do deslize
+int xStart = 0;                             // posição X onde o dedo encostou
+int yStart = 0;                             // posição Y onde o dedo encostou
 int xEnd = 0;                               // posição X final do deslize
 int lastSyncDay = 0;                        // último dia que a data e o horário foi sincronizado pelo NTP server
 unsigned long lastSyncCheck = 0;            // momento da última checagem do horário pra sincronização agendada
@@ -114,8 +115,24 @@ NimBLERemoteCharacteristic *volatile pAmsRemoteCommand = nullptr;  // ponteiro p
 volatile unsigned long lastMediaUpdateTime = 0;                    // momento da última atualização da mídia
 const unsigned long MEDIA_DEBOUNCE_MS = 100;                       // espera depois da última mudança antes de mostrar a música (o nome e o artista chegam separados)
 const int MIN_SWIPE_DISTANCE = 100;                                // distância mínima em pixels para reconhecer um deslize
+const int MEDIA_SKIP_OFFSET = 116;                                 // distância do ⏮ e do ⏭ até o centro
+const int MEDIA_BUTTONS_Y = 366;                                   // y do centro da fileira de botões
+const int MEDIA_PLAY_X = (LCD_WIDTH / 2);                          // o x do centro do botão do meio
+const int MEDIA_PREVIOUS_X = MEDIA_PLAY_X - MEDIA_SKIP_OFFSET;     // o x do centro do ⏮
+const int MEDIA_NEXT_X = MEDIA_PLAY_X + MEDIA_SKIP_OFFSET;         // o x do centro do ⏭
+const int MEDIA_PLAY_RADIUS = 48;                                  // o raio do botão do meio
+const int MEDIA_SKIP_TOUCH_SIZE = 40;                              // metade do lado da área de toque do ⏮ e do ⏭ (maior que o ícone, pra caber o dedo)
+
 int read_touch_x() {
   return FT3168->IIC_Read_Device_Value(FT3168->Arduino_IIC_Touch::Value_Information::TOUCH_COORDINATE_X);
+}
+
+int read_touch_y() {
+  return FT3168->IIC_Read_Device_Value(FT3168->Arduino_IIC_Touch::Value_Information::TOUCH_COORDINATE_Y);
+}
+
+bool is_touch_inside(int touchX, int touchY, int centerX, int centerY, int halfSize) {
+  return (abs(touchX - centerX) <= halfSize) && (abs(touchY - centerY) <= halfSize);
 }
 
 void setup(void) {
@@ -199,6 +216,7 @@ void loop() {
     FT3168->IIC_Interrupt_Flag = false;       // abaixa a bandeirinha do chip
     if (millis() - lastWarningMillis > 50) {  // é um toque novo
       xStart = read_touch_x();
+      yStart = read_touch_y();
       isTouching = true;
       if (millis() - lastTouchMillis <= 500) {  // é toque duplo
         lastTouchMillis = 0;
@@ -275,7 +293,7 @@ void loop() {
   }
 #endif
 
-  // Cuida do deslize
+  // Cuida do deslize e do toque nos botões
   if ((isTouching) && ((millis() - lastWarningMillis) > 50)) {
     lastScreenRefresh = millis();  // reinicia o temporizador após qualquer toque
     int xCourse = xEnd - xStart;
@@ -285,6 +303,8 @@ void loop() {
       show_media_page();
     } else if (swipedRight && (currentPage == MEDIA_PAGE_ID) && screenOn) {
       show_clock_page();
+    } else if ((!swipedLeft) && (!swipedRight) && (currentPage == MEDIA_PAGE_ID) && screenOn) {
+      handle_media_tap(xStart, yStart);
     }
 #if SERVER_MONITOR_ENABLED
     else if (swipedLeft && (currentPage == SERVER_PAGE_ID) && screenOn) {
@@ -321,12 +341,15 @@ void loop() {
         screenOn = true;
         if (currentPage == CLOCK_PAGE_ID) {
           show_clock_page();
+        } else if (currentPage == MEDIA_PAGE_ID) {
+          show_media_page();
         }
 #if SERVER_MONITOR_ENABLED
         else if (currentPage == SERVER_PAGE_ID) {
           show_server_page();
         }
 #endif
+        show_status_bar();
       }
       play_power_up();
       lastScreenRefresh = millis();

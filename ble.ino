@@ -39,8 +39,7 @@ void copy_ams_text(char* dest, const uint8_t* text, size_t textLength) {
       readIndex += 1;
     } else if ((text[readIndex] == 0xE2) && (readIndex + 2 < textLength) && (text[readIndex + 1] == 0x80) && (text[readIndex + 2] == 0xA2)) {
       break;
-    }
-    else if (text[readIndex] >= 0x80) {  // "•": o resto é informação extra do app (ex.: "• Vídeo disponível")
+    } else if (text[readIndex] >= 0x80) {  // "•": o resto é informação extra do app (ex.: "• Vídeo disponível")
       size_t extraBytes = 0;
       if (text[readIndex] >= 0xF0) {
         extraBytes = 3;
@@ -128,6 +127,17 @@ void setup_ams(NimBLEClient* pClient) {
     return;
   }
   USBSerial.printf("(%lu) [AMS] Ready\n", millis());
+}
+
+void send_ams_command(uint8_t command) {
+  if (pAmsRemoteCommand == nullptr) {
+    USBSerial.printf("(%lu) [AMS] Remote Command characteristic unavailable.\n", millis());
+    return;
+  }
+  bool amsCommandSent = pAmsRemoteCommand->writeValue(&command, 1, true);
+  if(!amsCommandSent) {
+    USBSerial.printf("(%lu) [AMS] Failed to sendo remote command: %u\n", millis(), command);
+  }
 }
 
 void update_bluetooth_icon() {

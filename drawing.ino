@@ -35,10 +35,7 @@ void draw_even_arc(int cx, int cy, int r, uint16_t color) {
 
 void draw_centered_text(const char* text, int y, int fontSize, uint16_t color) {
   int maxChars = (LCD_WIDTH / fontSize + 1) / 6;
-  int height = (7 * fontSize) & ~1;
-
-  gfx->fillRect(0, y, LCD_WIDTH, height, BLACK);
-
+  int height = (8 * fontSize) & ~1;  // 8 linhas: a 8ª é das perninhas (g, j, p, q, y) e da vírgula
   int textChars = strlen(text);
   const char* textEnding = "";
   if (textChars > maxChars) {
@@ -48,13 +45,15 @@ void draw_centered_text(const char* text, int y, int fontSize, uint16_t color) {
   int totalChars = textChars + strlen(textEnding);
   int width = (6 * totalChars - 1) * fontSize;
   int x = ((LCD_WIDTH - width) / 2) & ~1;
+  gfx->fillRect(0, y, x, height, BLACK);                                // ponta esquerda
+  gfx->fillRect(x + width, y, LCD_WIDTH - (x + width), height, BLACK);  // ponta direita
   gfx->setTextSize(fontSize);
   gfx->setTextColor(color, BLACK);
   gfx->setCursor(x, y);
   gfx->printf("%.*s%s", textChars, text, textEnding);
 }
 
-void draw_play_icon(int x, int y, int h, uint16_t color) {
+void draw_right_triangle(int x, int y, int h, uint16_t color) {
   for (int dx = 0; dx < h; dx += 2) {
     int inset = (dx / 2) & ~1;
     gfx->fillRect(x + dx, y + inset, 2, h - (2 * inset), color);
@@ -66,4 +65,11 @@ void draw_pause_icon(int x, int y, int h, uint16_t color) {
   int gap = h - (barWidth * 2);
   gfx->fillRect(x, y, barWidth, h, color);
   gfx->fillRect(x + gap + barWidth, y, barWidth, h, color);
+}
+
+void draw_left_triangle(int x, int y, int h, uint16_t color) {
+  for (int dx = 0; dx < h; dx += 2) {
+    int inset = (dx / 2) & ~1;
+    gfx->fillRect(x + h - 2 - dx, y + inset, 2, h - (2 * inset), color);
+  }
 }

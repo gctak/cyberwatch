@@ -134,6 +134,7 @@ int notificationCount = 0;                                         // quantidade
 struct Notification {
   uint32_t uid;                             // identificador único dado pelo iPhone (usado pra achar a notificação quando ela é removida)
   bool isNew;                               // chegou depois de conectar? (as antigas já estavam no iPhone)
+  uint8_t categoryId;                       // identificador da categoria da notificação
   char app[NOTIFICATION_APP_SIZE];          // nome do app, ex.: "WHATSAPP"
   char title[NOTIFICATION_TITLE_SIZE];      // título, ex.: "Eliel"
   char message[NOTIFICATION_MESSAGE_SIZE];  // mensagem, ex.: "Opa, tudo bem?"

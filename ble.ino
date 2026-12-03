@@ -11,14 +11,28 @@ static NimBLEUUID ancsDataSourceUUID("22EAC6E9-24D6-4BB5-BE44-B36ACE7C7BFB");
 const uint8_t AMS_TRACK_REQUEST[] = { 2, 0, 2 };                   // solicita o artista e o título da música atual
 const uint8_t AMS_PLAYER_REQUEST[] = { 0, 1 };                     // solicita as informações de reprodução de mídia
 const uint8_t ANCS_EVENT_REMOVED = 2;                              // tipo de evento da Notification Source: a notificação foi apagada no iPhone
+const uint8_t ANCS_CATEGORY_MISSED_CALL = 2;                       // categoria de chamada perdida
 const uint8_t ANCS_FLAG_PRE_EXISTING = 0x04;                       // já existia antes de conectar?
 NimBLERemoteCharacteristic* volatile pAncsControlPoint = nullptr;  // onde o relógio pede os detalhes de uma notificação
 QueueHandle_t ancsUidQueue = nullptr;                              // fila de notificações esperando ter os detalhes pedidos
-
+SemaphoreHandle_t notificationsMutex = nullptr;                    // chave da lista de notificações: só uma tarefa mexe por vez
 // "Bilhetinho" da fila: só o necessário pra pedir os detalhes depois (não confundir com a Notification do Clock.ino, que é a notificação completa)
 struct AncsNotification {
-  uint32_t uid;  // identificador único dado pelo iPhone
-  bool isNew;    // chegou depois de conectar? (as antigas já estavam no iPhone)
+  uint32_t uid;        // identificador único dado pelo iPhone
+  bool isNew;          // chegou depois de conectar? (as antigas já estavam no iPhone)
+  bool isRemoval;      // indica se o evento é de remoção da notificação
+  uint8_t categoryId;  // identificador da categoria da notificação
+};
+
+// Apps em que o "último pedaço" do identificador não dá um nome bom
+struct AppName {
+  const char* bundleId;  // o identificador que chega do iPhone
+  const char* name;      // o nome que aparece na tela
+};
+
+const AppName KNOWN_APPS[] = {
+  { "com.arlo.app", "ARLO" },
+  { "com.alibaba.iAliexpress", "ALIEXPRESS" },
 };
 
 char remove_accent(uint8_t code) {
@@ -39,11 +53,11 @@ char remove_accent(uint8_t code) {
   return '?';                                        // não está na tabela
 }
 
-// Copia um texto do AMS (UTF-8) pra caixa: tira os acentos, ignora símbolos que a fonte
+// Copia um texto UTF-8 pra caixa: tira os acentos, ignora símbolos que a fonte
 // não tem, para no "•" e tira os espaços do final. Nunca passa do tamanho da caixa.
-void copy_ams_text(char* dest, const uint8_t* text, size_t textLength) {
+void copy_display_text(char* dest, size_t destSize, const uint8_t* text, size_t textLength) {
   size_t writeIndex = 0;
-  for (size_t readIndex = 0; (readIndex < textLength) && (writeIndex < (TRACK_TEXT_SIZE - 1)); readIndex++) {
+  for (size_t readIndex = 0; (readIndex < textLength) && (writeIndex < (destSize - 1)); readIndex++) {
     if (text[readIndex] == 0xC3) {
       if (readIndex + 1 >= textLength) {  // o acento chegou cortado: não tem o segundo byte
         break;
@@ -77,6 +91,39 @@ void copy_ams_text(char* dest, const uint8_t* text, size_t textLength) {
   dest[writeIndex] = '\0';
 }
 
+
+// Transforma o identificador do app (ex.: "net.whatsapp.WhatsApp") num nome curto em maiúsculas (ex.: "WHATSAPP")
+void copy_app_name(char* dest, size_t destSize, const uint8_t* text, size_t textLength, uint8_t categoryId) {
+  if (textLength == 0) {
+    if (categoryId == ANCS_CATEGORY_MISSED_CALL) {
+      snprintf(dest, destSize, "%s", "CHAMADA");
+    } else {
+      snprintf(dest, destSize, "%s", "NOTIFICACAO");
+    }
+    return;
+  }
+  size_t knownAppsCount = sizeof(KNOWN_APPS) / sizeof(KNOWN_APPS[0]);
+  for (size_t i = 0; i < knownAppsCount; i++) {
+    const char* bundleId = KNOWN_APPS[i].bundleId;
+    if ((strlen(bundleId) == textLength) && (memcmp(text, bundleId, textLength) == 0)) {
+      snprintf(dest, destSize, "%s", KNOWN_APPS[i].name);  // achou na tabela: usa o nome dela
+      return;
+    }
+  }
+  int lastDot = -1;  // ainda não achou nenhum ponto
+  for (int i = textLength - 1; i >= 0; i--) {
+    if (text[i] == '.') {
+      lastDot = i;  // achou! guarda a posição
+      break;        // e para, porque é o último ponto
+    }
+  }
+  int start = lastDot + 1;  // o pedaço começa logo depois do ponto
+  copy_display_text(dest, destSize, text + start, textLength - start);
+  for (int i = 0; dest[i] != '\0'; i++) {
+    dest[i] = toupper(dest[i]);
+  }
+}
+
 void on_ams_entity_update(NimBLERemoteCharacteristic* pChar, uint8_t* pData, size_t length, bool isNotify) {
   if (length < 3) {
     USBSerial.printf("(%lu) [AMS] Invalid Entity Update: payload too short (%zu bytes).\n", millis(), length);
@@ -87,9 +134,9 @@ void on_ams_entity_update(NimBLERemoteCharacteristic* pChar, uint8_t* pData, siz
   size_t valueLength = length - 3;
 
   if (entity == 2 && attribute == 2) {
-    copy_ams_text(trackTitle, pData + 3, valueLength);
+    copy_display_text(trackTitle, TRACK_TEXT_SIZE, pData + 3, valueLength);
   } else if (entity == 2 && attribute == 0) {
-    copy_ams_text(trackArtist, pData + 3, valueLength);
+    copy_display_text(trackArtist, TRACK_TEXT_SIZE, pData + 3, valueLength);
   } else if (entity == 0 && attribute == 1) {
     if (valueLength == 0) {
       USBSerial.printf("(%lu) [AMS] Empty playback info\n", millis());
@@ -153,12 +200,33 @@ void send_ams_command(uint8_t command) {
   }
 }
 
+// Procura a notificação com essa UID na lista. Devolve a posição dela, ou -1 se não estiver na lista
+int find_notification_index(uint32_t uid) {
+  for (int i = 0; i < notificationCount; i++) {
+    if (notifications[i].uid == uid) {
+      return i;
+    }
+  }
+  return -1;
+}
+
 void on_ancs_data_source(NimBLERemoteCharacteristic* pChar, uint8_t* pData, size_t length, bool isNotify) {
   if (length < 5) {
     USBSerial.printf("(%lu) [ANCS] Invalid Data Source: payload too short (%zu bytes)\n", millis(), length);
     return;
   }
   size_t pos = 5;
+  uint32_t uid = (uint32_t)pData[1]
+                 | ((uint32_t)pData[2] << 8)
+                 | ((uint32_t)pData[3] << 16)
+                 | ((uint32_t)pData[4] << 24);
+  xSemaphoreTake(notificationsMutex, portMAX_DELAY);
+  int index = find_notification_index(uid);
+  if (index == -1) {
+    xSemaphoreGive(notificationsMutex);
+    USBSerial.printf("(%lu) [ANCS] Notification not found | UID: %" PRIu32 "\n", millis(), uid);
+    return;
+  }
   while (pos + 3 <= length) {
     uint8_t attrId = pData[pos];
     uint16_t attrLen = (uint16_t)pData[pos + 1] | ((uint16_t)pData[pos + 2] << 8);
@@ -166,9 +234,29 @@ void on_ancs_data_source(NimBLERemoteCharacteristic* pChar, uint8_t* pData, size
       USBSerial.printf("(%lu) [ANCS] Incomplete Data Source attribute | Expected: %u bytes | Available: %zu bytes\n", millis(), attrLen, length - pos - 3);
       break;
     }
-    USBSerial.printf("(%lu) [ANCS] Attribute received | ID: %u | Value: %.*s\n", millis(), attrId, (int)attrLen, (const char*)(pData + pos + 3));
+    if (attrId == 0) {
+      copy_app_name(notifications[index].app, NOTIFICATION_APP_SIZE, pData + pos + 3, attrLen, notifications[index].categoryId);
+    } else if (attrId == 1) {
+      copy_display_text(notifications[index].title, NOTIFICATION_TITLE_SIZE, pData + pos + 3, attrLen);
+    } else if (attrId == 3) {
+      copy_display_text(notifications[index].message, NOTIFICATION_MESSAGE_SIZE, pData + pos + 3, attrLen);
+    } else if (attrId == 5) {
+      if (attrLen >= 13) {
+        const uint8_t* date = pData + pos + 3;  // começo do texto da data
+        notifications[index].time[0] = date[9];
+        notifications[index].time[1] = date[10];
+        notifications[index].time[2] = ':';
+        notifications[index].time[3] = date[11];
+        notifications[index].time[4] = date[12];
+        notifications[index].time[5] = '\0';
+      } else {
+        notifications[index].time[0] = '\0';
+      }
+    }
     pos += 3 + attrLen;
   }
+  USBSerial.printf("(%lu) [ANCS] Notification stored | App: %s | Title: %s | Message: %s | Time: %s\n", millis(), notifications[index].app, notifications[index].title, notifications[index].message, notifications[index].time);
+  xSemaphoreGive(notificationsMutex);
 }
 
 void on_ancs_notification_source(NimBLERemoteCharacteristic* pChar, uint8_t* pData, size_t length, bool isNotify) {
@@ -181,18 +269,16 @@ void on_ancs_notification_source(NimBLERemoteCharacteristic* pChar, uint8_t* pDa
                  | ((uint32_t)pData[6] << 16)
                  | ((uint32_t)pData[7] << 24);
   uint8_t eventType = pData[0];
-  if (eventType == ANCS_EVENT_REMOVED) {
-    USBSerial.printf("(%lu) [ANCS] Notification removed | UID: %" PRIu32 "\n", millis(), uid);
-    return;
-  }
   AncsNotification notif;
   notif.uid = uid;
   notif.isNew = !(pData[1] & ANCS_FLAG_PRE_EXISTING);
+  notif.isRemoval = (eventType == ANCS_EVENT_REMOVED);
+  notif.categoryId = pData[2];
   if (xQueueSend(ancsUidQueue, &notif, 0) != pdTRUE) {
     USBSerial.printf("(%lu) [ANCS] Queue full, notification dropped | UID: %" PRIu32 "\n", millis(), uid);
     return;
   }
-  USBSerial.printf("(%lu) [ANCS] Notification received and queued | UID: %" PRIu32 " | Type: %s\n", millis(), uid, notif.isNew ? "NEW" : "OLD");
+  USBSerial.printf("(%lu) [ANCS] Event queued | UID: %" PRIu32 " | Type: %s\n", millis(), uid, notif.isRemoval ? "REMOVED" : (notif.isNew ? "NEW" : "OLD"));
 }
 
 void setup_ancs(NimBLEClient* pClient) {
@@ -229,9 +315,45 @@ void setup_ancs(NimBLEClient* pClient) {
   USBSerial.printf("(%lu) [ANCS] Ready\n", millis());
 }
 
+
 void process_ancs_queue() {
   AncsNotification notif;
-  while (xQueueReceive(ancsUidQueue, &notif, 0) == pdTRUE) {
+  while (xQueueReceive(ancsUidQueue, &notif, 0) == pdTRUE) {  // tira o bilhetinho
+    xSemaphoreTake(notificationsMutex, portMAX_DELAY);
+    if (notif.isRemoval) {
+      int index = find_notification_index(notif.uid);
+      if (index != -1) {
+        for (int i = index; i < notificationCount - 1; i++) {
+          notifications[i] = notifications[i + 1];
+        }
+        notificationCount--;
+      }
+      xSemaphoreGive(notificationsMutex);
+      continue;  // era uma remoção: não tem ficha pra criar nem detalhes pra pedir
+    }
+    int index = find_notification_index(notif.uid);
+
+    if (index != -1) {  // já está na lista? pula
+      xSemaphoreGive(notificationsMutex);
+      USBSerial.printf("(%lu) [ANCS] Duplicated notification detected | UID: %" PRIu32 "\n", millis(), notif.uid);
+      continue;
+    }
+    int start = (notificationCount == MAX_NOTIFICATIONS) ? MAX_NOTIFICATIONS - 1 : notificationCount;
+    for (int i = start; i > 0; i--) {  // empurra as fichas e coloca a nova na posição 0, com os textos vazios
+      notifications[i] = notifications[i - 1];
+    }
+    notifications[0].uid = notif.uid;
+    notifications[0].isNew = notif.isNew;
+    notifications[0].categoryId = notif.categoryId;
+    notifications[0].app[0] = '\0';
+    notifications[0].title[0] = '\0';
+    notifications[0].message[0] = '\0';
+    notifications[0].time[0] = '\0';
+    if (notificationCount < MAX_NOTIFICATIONS) {
+      notificationCount++;  // conta mais uma (se cabia)
+    }
+    xSemaphoreGive(notificationsMutex);
+    // pede os detalhes pro iPhone
     uint8_t ancsDetailsRequest[] = {
       0,                                    // comando: "me manda os atributos"
       (uint8_t)((notif.uid) & 0xFF),        // UID byte 0: a parte pequena
@@ -310,7 +432,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
 
 void setup_ble() {
   ancsUidQueue = xQueueCreate(16, sizeof(AncsNotification));
-
+  notificationsMutex = xSemaphoreCreateMutex();
   // etapa 1 = liga o BLE com o nome CYBERWATCH e define as regras de segurança (mostra senha na tela, exige vínculo, autenticação e conexão segura)
   NimBLEDevice::init("CYBERWATCH");
   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_ONLY);

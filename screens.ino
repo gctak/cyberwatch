@@ -83,20 +83,29 @@ void show_media_page() {
   currentPage = MEDIA_PAGE_ID;
   gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
   draw_arrow_left(30, 282, colorGrey);
-  const int skipSize = 32;
-  const int skipWidth = skipSize + ((skipSize / 8) & ~1);
-  draw_previous_icon((MEDIA_PREVIOUS_X - skipWidth / 2) & ~1, (MEDIA_BUTTONS_Y - skipSize / 2) & ~1, skipSize, colorWhite);
-  draw_next_icon((MEDIA_NEXT_X - skipWidth / 2) & ~1, (MEDIA_BUTTONS_Y - skipSize / 2) & ~1, skipSize, colorWhite);
   show_media_info();
 }
 
 void show_media_info() {
-  draw_centered_text(trackTitle, 192, 4, colorWhite);
-  draw_centered_text(trackArtist, 244, 2, colorGrey);
-  draw_play_pause_button(MEDIA_PLAY_X, MEDIA_BUTTONS_Y, MEDIA_PLAY_RADIUS, isPlaying);
+  if (trackTitle[0] == '\0') {
+    draw_centered_text("Nada por aqui", 192, 4, colorGrey);
+    draw_centered_text("", 244, 2, colorGrey);
+    gfx->fillRect(0, MEDIA_BUTTONS_Y - MEDIA_PLAY_RADIUS, LCD_WIDTH, MEDIA_PLAY_RADIUS * 2, BLACK);
+  } else {
+    draw_centered_text(trackTitle, 192, 4, colorWhite);
+    draw_centered_text(trackArtist, 244, 2, colorGrey);
+    draw_play_pause_button(MEDIA_PLAY_X, MEDIA_BUTTONS_Y, MEDIA_PLAY_RADIUS, isPlaying);
+    const int skipSize = 32;
+    const int skipWidth = skipSize + ((skipSize / 8) & ~1);
+    draw_previous_icon((MEDIA_PREVIOUS_X - skipWidth / 2) & ~1, (MEDIA_BUTTONS_Y - skipSize / 2) & ~1, skipSize, colorWhite);
+    draw_next_icon((MEDIA_NEXT_X - skipWidth / 2) & ~1, (MEDIA_BUTTONS_Y - skipSize / 2) & ~1, skipSize, colorWhite);
+  }
 }
 
 void handle_media_tap(int x, int y) {
+  if (trackTitle[0] == '\0') {  // sem música, os botões não aparecem, então não respondem
+    return;
+  }
   if (is_touch_inside(x, y, MEDIA_PLAY_X, MEDIA_BUTTONS_Y, MEDIA_PLAY_RADIUS)) {
     send_ams_command(2);  // Toggle Play/Pause
   } else if (is_touch_inside(x, y, MEDIA_NEXT_X, MEDIA_BUTTONS_Y, MEDIA_SKIP_TOUCH_SIZE)) {

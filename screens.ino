@@ -114,3 +114,58 @@ void handle_media_tap(int x, int y) {
     send_ams_command(4);  // Previous Track
   }
 }
+
+void show_notification_page() {
+  currentPage = NOTIFICATION_PAGE_ID;
+  gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
+  draw_arrow_down(198, 466, colorGrey);
+}
+
+void draw_notification_item(int y, const char* app, const char* title, const char* message, const char* time, bool isNew) {
+  const int textSize = 2;
+  const int margin = 30;
+  const int indicatorWidth = 4;
+  const int lineHeight = 7 * textSize;
+  const int lineGap = 10;
+  const char* lineEnding = "";
+  const int separatorGap = 24;
+
+  int textX = margin + indicatorWidth + 12;
+  int timeWidth = (6 * strlen(time) - 1) * textSize;
+  int timeX = (LCD_WIDTH - margin - timeWidth) & ~1;  // começa de forma  a terminar na margem da direita
+  int messageY = y + lineHeight + lineGap;
+  int indicatorHeight = 2 * lineHeight + lineGap;
+  int maxChars = ((LCD_WIDTH - margin - textX) / textSize + 1) / 6;
+
+  char line[NOTIFICATION_TITLE_SIZE + NOTIFICATION_MESSAGE_SIZE + 1];  // "título: mensagem" (31 + 2 + 63 + '\0')
+
+  if (title[0] == '\0') {
+    snprintf(line, sizeof(line), "%s", message);
+  } else {
+    snprintf(line, sizeof(line), "%s: %s", title, message);
+  }
+
+  gfx->fillRect(margin, y, indicatorWidth, indicatorHeight, isNew ? colorRed : colorGrey);
+
+  gfx->setTextSize(textSize);
+  gfx->setTextColor(colorWhite, BLACK);
+  gfx->setCursor(textX, y);
+  gfx->print(app);
+
+  gfx->setTextColor(colorGrey, BLACK);
+  gfx->setCursor(timeX, y);
+  gfx->print(time);
+
+  gfx->setCursor(textX, messageY);
+
+  int lineChars = strlen(line);
+
+  if (lineChars > maxChars) {
+    lineChars = maxChars - 3;
+    lineEnding = "...";
+  }
+
+  gfx->printf("%.*s%s", lineChars, line, lineEnding);
+
+  gfx->fillRect(margin, y + indicatorHeight + separatorGap, LCD_WIDTH - (2 * margin), 2, colorGrey);
+}

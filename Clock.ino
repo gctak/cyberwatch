@@ -70,6 +70,7 @@ const int BOLT_LEN[] = { 2, 2, 2, 5, 5, 2, 2, 2 };
 const int CLOCK_PAGE_ID = 0;
 const int SERVER_PAGE_ID = 1;
 const int MEDIA_PAGE_ID = 2;
+const int NOTIFICATION_PAGE_ID = 3;
 
 // Variáveis do relógio
 uint16_t colorGreen = gfx->color565(0x30, 0xD1, 0x58);
@@ -318,14 +319,23 @@ void loop() {
   if ((isTouching) && ((millis() - lastWarningMillis) > 50)) {
     lastScreenRefresh = millis();  // reinicia o temporizador após qualquer toque
     int xCourse = xEnd - xStart;
-    bool swipedLeft = (xCourse < -MIN_SWIPE_DISTANCE);
-    bool swipedRight = (xCourse > MIN_SWIPE_DISTANCE);
+    int yCourse = yEnd - yStart;
+    bool isHorizontal = (abs(xCourse) > abs(yCourse));
+    bool swipedLeft = isHorizontal && (xCourse < -MIN_SWIPE_DISTANCE);
+    bool swipedRight = isHorizontal && (xCourse > MIN_SWIPE_DISTANCE);
+    bool swipedUp = (!isHorizontal) && (yCourse < -MIN_SWIPE_DISTANCE);
+    bool swipedDown = (!isHorizontal) && (yCourse > MIN_SWIPE_DISTANCE);
+    bool isTap = (!swipedLeft) && (!swipedRight) && (!swipedUp) && (!swipedDown);
     if (swipedLeft && (currentPage == CLOCK_PAGE_ID) && screenOn) {
       show_media_page();
     } else if (swipedRight && (currentPage == MEDIA_PAGE_ID) && screenOn) {
       show_clock_page();
-    } else if ((!swipedLeft) && (!swipedRight) && (currentPage == MEDIA_PAGE_ID) && screenOn) {
+    } else if (isTap && (currentPage == MEDIA_PAGE_ID) && screenOn) {
       handle_media_tap(xStart, yStart);
+    } else if (swipedDown && (currentPage == CLOCK_PAGE_ID) && screenOn) {
+      show_notification_page();
+    } else if (swipedUp && (currentPage == NOTIFICATION_PAGE_ID) && screenOn) {
+      show_clock_page();
     }
 #if SERVER_MONITOR_ENABLED
     else if (swipedLeft && (currentPage == SERVER_PAGE_ID) && screenOn) {
@@ -364,6 +374,8 @@ void loop() {
           show_clock_page();
         } else if (currentPage == MEDIA_PAGE_ID) {
           show_media_page();
+        } else if (currentPage == NOTIFICATION_PAGE_ID) {
+          show_notification_page();
         }
 #if SERVER_MONITOR_ENABLED
         else if (currentPage == SERVER_PAGE_ID) {

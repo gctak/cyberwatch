@@ -143,9 +143,11 @@ UI elements are manually positioned using `setCursor(x, y)` from the Arduino_GFX
 > [!NOTE]
 > The CO5300 display controller ignores drawing operations with odd coordinates or 1-pixel sizes.
 > All UI elements use even positions and sizes, and custom helpers (`draw_even_line`, `draw_even_arc`, `fill_even_circle`) draw with 2×2 pixel blocks.
+
+> [!NOTE]
 > The default Arduino_GFX font has no accented characters. Text received from the iPhone
 > (track titles and artists) is shown without accents (e.g. "Coração" → "Coracao"),
-> and long texts are shortened with "...".
+> unsupported symbols are skipped, and long texts are shortened with "...".
 
 > [!IMPORTANT]
 > Cursor coordinates, text sizes, and spacing are tailored to the display's resolution and orientation. Using a different display may require layout adjustments.
@@ -166,6 +168,8 @@ UI elements are manually positioned using `setCursor(x, y)` from the Arduino_GFX
 - Light sleep while the screen is off and no iPhone is connected (wakes on touch or every 2 s)
 - Wi-Fi icon shown only while connected
 - Bluetooth LE connection with iPhone (secure pairing, green icon while connected)
+- Music page (swipe left from the clock page): track title, artist and play/pause, previous and next controls via Apple Media Service
+- "Nada por aqui" shown when nothing is playing
 
 ## Development
 

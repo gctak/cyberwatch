@@ -89,6 +89,7 @@ bool isTouching = false;                    // há um toque ativo na tela?
 int xStart = 0;                             // posição X onde o dedo encostou
 int yStart = 0;                             // posição Y onde o dedo encostou
 int xEnd = 0;                               // posição X final do deslize
+int yEnd = 0;                               // posição Y final do deslize
 int lastSyncDay = 0;                        // último dia que a data e o horário foi sincronizado pelo NTP server
 unsigned long lastSyncCheck = 0;            // momento da última checagem do horário pra sincronização agendada
 bool wasCharging = false;                   // estava carregando?
@@ -122,6 +123,24 @@ const int MEDIA_PREVIOUS_X = MEDIA_PLAY_X - MEDIA_SKIP_OFFSET;     // o x do cen
 const int MEDIA_NEXT_X = MEDIA_PLAY_X + MEDIA_SKIP_OFFSET;         // o x do centro do ⏭
 const int MEDIA_PLAY_RADIUS = 48;                                  // o raio do botão do meio
 const int MEDIA_SKIP_TOUCH_SIZE = 40;                              // metade do lado da área de toque do ⏮ e do ⏭ (maior que o ícone, pra caber o dedo)
+const int NOTIFICATION_APP_SIZE = 16;                              // capacidade do nome do app (15 letras + '\0')
+const int NOTIFICATION_TITLE_SIZE = 32;                            // capacidade do título (31 letras + '\0')
+const int NOTIFICATION_MESSAGE_SIZE = 64;                          // capacidade da mensagem (63 letras + '\0')
+const int NOTIFICATION_TIME_SIZE = 6;                              // "HH:MM" (5 letras + '\0')
+const int MAX_NOTIFICATIONS = 9;                                   // quantas notificações a lista guarda
+int notificationCount = 0;                                         // quantidade de notificações armazenadas
+
+// Uma notificação do iPhone, do jeito que aparece na lista
+struct Notification {
+  uint32_t uid;                             // identificador único dado pelo iPhone (usado pra achar a notificação quando ela é removida)
+  bool isNew;                               // chegou depois de conectar? (as antigas já estavam no iPhone)
+  char app[NOTIFICATION_APP_SIZE];          // nome do app, ex.: "WHATSAPP"
+  char title[NOTIFICATION_TITLE_SIZE];      // título, ex.: "Eliel"
+  char message[NOTIFICATION_MESSAGE_SIZE];  // mensagem, ex.: "Opa, tudo bem?"
+  char time[NOTIFICATION_TIME_SIZE];        // hora em que chegou, ex.: "20:12"
+};
+
+Notification notifications[MAX_NOTIFICATIONS];  // notificações armazenadas
 
 int read_touch_x() {
   return FT3168->IIC_Read_Device_Value(FT3168->Arduino_IIC_Touch::Value_Information::TOUCH_COORDINATE_X);
@@ -232,6 +251,7 @@ void loop() {
       }
     }
     xEnd = read_touch_x();
+    yEnd = read_touch_y();
     lastWarningMillis = millis();
   }
 
@@ -365,8 +385,12 @@ void loop() {
       USBSerial.printf("(%lu) [BLE] Service discovery failed: client not found\n", millis());
     } else {
       setup_ams(pClient);
+      setup_ancs(pClient);
     }
   }
+
+  // Pede os detalhes das notificações que chegaram
+  process_ancs_queue();
 
   // Mostra as informações da música
   if (mediaUpdatePending && ((millis() - lastMediaUpdateTime) >= MEDIA_DEBOUNCE_MS)) {

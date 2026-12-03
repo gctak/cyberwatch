@@ -4,9 +4,22 @@
 static NimBLEUUID amsServiceUUID("89D3502B-0F36-433A-8EF4-C502AD55F8DC");
 static NimBLEUUID amsRemoteCommandUUID("9B3C81D8-57B1-4A8A-B8DF-0E56F7CA51C2");
 static NimBLEUUID amsEntityUpdateUUID("2F7CABCE-808D-411F-9A0C-BB92BA96C102");
+static NimBLEUUID ancsServiceUUID("7905F431-B5CE-4E99-A40F-4B1E122D00D0");
+static NimBLEUUID ancsNotificationSourceUUID("9FBF120D-6301-42D9-8C58-25E699A21DBD");
+static NimBLEUUID ancsControlPointUUID("69D1D8F3-45E1-49A8-9821-9BBDFDAAD9D9");
+static NimBLEUUID ancsDataSourceUUID("22EAC6E9-24D6-4BB5-BE44-B36ACE7C7BFB");
+const uint8_t AMS_TRACK_REQUEST[] = { 2, 0, 2 };                   // solicita o artista e o título da música atual
+const uint8_t AMS_PLAYER_REQUEST[] = { 0, 1 };                     // solicita as informações de reprodução de mídia
+const uint8_t ANCS_EVENT_REMOVED = 2;                              // tipo de evento da Notification Source: a notificação foi apagada no iPhone
+const uint8_t ANCS_FLAG_PRE_EXISTING = 0x04;                       // já existia antes de conectar?
+NimBLERemoteCharacteristic* volatile pAncsControlPoint = nullptr;  // onde o relógio pede os detalhes de uma notificação
+QueueHandle_t ancsUidQueue = nullptr;                              // fila de notificações esperando ter os detalhes pedidos
 
-const uint8_t AMS_TRACK_REQUEST[] = { 2, 0, 2 };  // solicita o artista e o título da música atual
-const uint8_t AMS_PLAYER_REQUEST[] = { 0, 1 };    // solicita as informações de reprodução de mídia
+// "Bilhetinho" da fila: só o necessário pra pedir os detalhes depois (não confundir com a Notification do Clock.ino, que é a notificação completa)
+struct AncsNotification {
+  uint32_t uid;  // identificador único dado pelo iPhone
+  bool isNew;    // chegou depois de conectar? (as antigas já estavam no iPhone)
+};
 
 char remove_accent(uint8_t code) {
   if ((code >= 0x80) && (code <= 0x85)) return 'A';  // À Á Â Ã Ä Å → 'A'
@@ -37,9 +50,9 @@ void copy_ams_text(char* dest, const uint8_t* text, size_t textLength) {
       }
       dest[writeIndex] = remove_accent(text[readIndex + 1]);
       readIndex += 1;
-    } else if ((text[readIndex] == 0xE2) && (readIndex + 2 < textLength) && (text[readIndex + 1] == 0x80) && (text[readIndex + 2] == 0xA2)) {
+    } else if ((text[readIndex] == 0xE2) && (readIndex + 2 < textLength) && (text[readIndex + 1] == 0x80) && (text[readIndex + 2] == 0xA2)) {  // "•": o resto é informação extra do app (ex.: "• Vídeo disponível")
       break;
-    } else if (text[readIndex] >= 0x80) {  // "•": o resto é informação extra do app (ex.: "• Vídeo disponível")
+    } else if (text[readIndex] >= 0x80) {
       size_t extraBytes = 0;
       if (text[readIndex] >= 0xF0) {
         extraBytes = 3;
@@ -135,8 +148,111 @@ void send_ams_command(uint8_t command) {
     return;
   }
   bool amsCommandSent = pAmsRemoteCommand->writeValue(&command, 1, true);
-  if(!amsCommandSent) {
-    USBSerial.printf("(%lu) [AMS] Failed to sendo remote command: %u\n", millis(), command);
+  if (!amsCommandSent) {
+    USBSerial.printf("(%lu) [AMS] Failed to send remote command: %u\n", millis(), command);
+  }
+}
+
+void on_ancs_data_source(NimBLERemoteCharacteristic* pChar, uint8_t* pData, size_t length, bool isNotify) {
+  if (length < 5) {
+    USBSerial.printf("(%lu) [ANCS] Invalid Data Source: payload too short (%zu bytes)\n", millis(), length);
+    return;
+  }
+  size_t pos = 5;
+  while (pos + 3 <= length) {
+    uint8_t attrId = pData[pos];
+    uint16_t attrLen = (uint16_t)pData[pos + 1] | ((uint16_t)pData[pos + 2] << 8);
+    if (pos + 3 + attrLen > length) {
+      USBSerial.printf("(%lu) [ANCS] Incomplete Data Source attribute | Expected: %u bytes | Available: %zu bytes\n", millis(), attrLen, length - pos - 3);
+      break;
+    }
+    USBSerial.printf("(%lu) [ANCS] Attribute received | ID: %u | Value: %.*s\n", millis(), attrId, (int)attrLen, (const char*)(pData + pos + 3));
+    pos += 3 + attrLen;
+  }
+}
+
+void on_ancs_notification_source(NimBLERemoteCharacteristic* pChar, uint8_t* pData, size_t length, bool isNotify) {
+  if (length < 8) {
+    USBSerial.printf("(%lu) [ANCS] Invalid Notification Source: payload too short (%zu bytes)\n", millis(), length);
+    return;
+  }
+  uint32_t uid = (uint32_t)pData[4]
+                 | ((uint32_t)pData[5] << 8)
+                 | ((uint32_t)pData[6] << 16)
+                 | ((uint32_t)pData[7] << 24);
+  uint8_t eventType = pData[0];
+  if (eventType == ANCS_EVENT_REMOVED) {
+    USBSerial.printf("(%lu) [ANCS] Notification removed | UID: %" PRIu32 "\n", millis(), uid);
+    return;
+  }
+  AncsNotification notif;
+  notif.uid = uid;
+  notif.isNew = !(pData[1] & ANCS_FLAG_PRE_EXISTING);
+  if (xQueueSend(ancsUidQueue, &notif, 0) != pdTRUE) {
+    USBSerial.printf("(%lu) [ANCS] Queue full, notification dropped | UID: %" PRIu32 "\n", millis(), uid);
+    return;
+  }
+  USBSerial.printf("(%lu) [ANCS] Notification received and queued | UID: %" PRIu32 " | Type: %s\n", millis(), uid, notif.isNew ? "NEW" : "OLD");
+}
+
+void setup_ancs(NimBLEClient* pClient) {
+  NimBLERemoteService* pAncsService = pClient->getService(ancsServiceUUID);  // procura a sala ANCS
+  if (!pAncsService) {
+    USBSerial.printf("(%lu) [ANCS] Service not found\n", millis());
+    return;
+  }
+  NimBLERemoteCharacteristic* pAncsNotificationSource = pAncsService->getCharacteristic(ancsNotificationSourceUUID);
+  if (!pAncsNotificationSource) {
+    USBSerial.printf("(%lu) [ANCS] Notification Source characteristic not found\n", millis());
+    return;
+  }
+  pAncsControlPoint = pAncsService->getCharacteristic(ancsControlPointUUID);
+  if (!pAncsControlPoint) {
+    USBSerial.printf("(%lu) [ANCS] Control Point characteristic not found\n", millis());
+    return;
+  }
+  NimBLERemoteCharacteristic* pAncsDataSource = pAncsService->getCharacteristic(ancsDataSourceUUID);
+  if (!pAncsDataSource) {
+    USBSerial.printf("(%lu) [ANCS] Data Source characteristic not found\n", millis());
+    return;
+  }
+  bool ancsDataSourceSubscribed = pAncsDataSource->subscribe(true, on_ancs_data_source);
+  if (!ancsDataSourceSubscribed) {
+    USBSerial.printf("(%lu) [ANCS] Failed to subscribe to Data Source characteristic\n", millis());
+    return;
+  }
+  bool ancsNotificationSourceSubscribed = pAncsNotificationSource->subscribe(true, on_ancs_notification_source);
+  if (!ancsNotificationSourceSubscribed) {
+    USBSerial.printf("(%lu) [ANCS] Failed to subscribe to Notification Source characteristic\n", millis());
+    return;
+  }
+  USBSerial.printf("(%lu) [ANCS] Ready\n", millis());
+}
+
+void process_ancs_queue() {
+  AncsNotification notif;
+  while (xQueueReceive(ancsUidQueue, &notif, 0) == pdTRUE) {
+    uint8_t ancsDetailsRequest[] = {
+      0,                                    // comando: "me manda os atributos"
+      (uint8_t)((notif.uid) & 0xFF),        // UID byte 0: a parte pequena
+      (uint8_t)((notif.uid >> 8) & 0xFF),   // byte 1
+      (uint8_t)((notif.uid >> 16) & 0xFF),  // byte 2
+      (uint8_t)((notif.uid >> 24) & 0xFF),  // byte 3: a parte grande
+      0,                                    // atributo: identificador do app
+      1, 32, 0,                             // atributo: título, no máximo 32
+      3, 64, 0,                             // atributo: mensagem, no máximo 64
+      5                                     // atributo: data e horário da notificação
+    };
+    if (pAncsControlPoint == nullptr) {
+      USBSerial.printf("(%lu) [ANCS] Cannot request notification details: Control Point characteristic unavailable\n", millis());
+      continue;
+    }
+    bool ancsDetailsRequestSent = pAncsControlPoint->writeValue(ancsDetailsRequest, sizeof(ancsDetailsRequest), true);
+    if (!ancsDetailsRequestSent) {
+      USBSerial.printf("(%lu) [ANCS] Failed to request notification details | UID: %" PRIu32 "\n", millis(), notif.uid);
+      continue;
+    }
+    USBSerial.printf("(%lu) [ANCS] Notification details requested | UID: %" PRIu32 "\n", millis(), notif.uid);
   }
 }
 
@@ -163,7 +279,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
     bluetoothIconPending = true;
     servicesSearchPending = false;
     pAmsRemoteCommand = nullptr;
-    //pAncsControlPoint = nullptr;
+    pAncsControlPoint = nullptr;
     trackTitle[0] = '\0';
     trackArtist[0] = '\0';
     isPlaying = false;
@@ -193,7 +309,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
 } serverCallbacks;
 
 void setup_ble() {
-  //ancsUidQueue = xQueueCreate(16, sizeof(AncsNotification));
+  ancsUidQueue = xQueueCreate(16, sizeof(AncsNotification));
 
   // etapa 1 = liga o BLE com o nome CYBERWATCH e define as regras de segurança (mostra senha na tela, exige vínculo, autenticação e conexão segura)
   NimBLEDevice::init("CYBERWATCH");

@@ -15,7 +15,6 @@ const uint8_t ANCS_CATEGORY_MISSED_CALL = 2;                       // categoria 
 const uint8_t ANCS_FLAG_PRE_EXISTING = 0x04;                       // já existia antes de conectar?
 NimBLERemoteCharacteristic* volatile pAncsControlPoint = nullptr;  // onde o relógio pede os detalhes de uma notificação
 QueueHandle_t ancsUidQueue = nullptr;                              // fila de notificações esperando ter os detalhes pedidos
-SemaphoreHandle_t notificationsMutex = nullptr;                    // chave da lista de notificações: só uma tarefa mexe por vez
 // "Bilhetinho" da fila: só o necessário pra pedir os detalhes depois (não confundir com a Notification do Clock.ino, que é a notificação completa)
 struct AncsNotification {
   uint32_t uid;        // identificador único dado pelo iPhone
@@ -257,6 +256,7 @@ void on_ancs_data_source(NimBLERemoteCharacteristic* pChar, uint8_t* pData, size
   }
   USBSerial.printf("(%lu) [ANCS] Notification stored | App: %s | Title: %s | Message: %s | Time: %s\n", millis(), notifications[index].app, notifications[index].title, notifications[index].message, notifications[index].time);
   xSemaphoreGive(notificationsMutex);
+  notificationsUpdatePending = true;
 }
 
 void on_ancs_notification_source(NimBLERemoteCharacteristic* pChar, uint8_t* pData, size_t length, bool isNotify) {
@@ -327,6 +327,7 @@ void process_ancs_queue() {
           notifications[i] = notifications[i + 1];
         }
         notificationCount--;
+        notificationsUpdatePending = true;
       }
       xSemaphoreGive(notificationsMutex);
       continue;  // era uma remoção: não tem ficha pra criar nem detalhes pra pedir
@@ -353,6 +354,7 @@ void process_ancs_queue() {
       notificationCount++;  // conta mais uma (se cabia)
     }
     xSemaphoreGive(notificationsMutex);
+    notificationsUpdatePending = true;
     // pede os detalhes pro iPhone
     uint8_t ancsDetailsRequest[] = {
       0,                                    // comando: "me manda os atributos"

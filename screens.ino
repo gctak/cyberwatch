@@ -118,7 +118,9 @@ void handle_media_tap(int x, int y) {
 void show_notification_page() {
   currentPage = NOTIFICATION_PAGE_ID;
   gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
+  draw_centered_text("NOTIFICACOES", 84, 4, colorWhite);
   draw_arrow_down(198, 466, colorGrey);
+  show_notification_list();
 }
 
 void draw_notification_item(int y, const char* app, const char* title, const char* message, const char* time, bool isNew) {
@@ -168,4 +170,31 @@ void draw_notification_item(int y, const char* app, const char* title, const cha
   gfx->printf("%.*s%s", lineChars, line, lineEnding);
 
   gfx->fillRect(margin, y + indicatorHeight + separatorGap, LCD_WIDTH - (2 * margin), 2, colorGrey);
+}
+
+void show_notification_list() {
+  const int notificationListTop = 160;
+  const int notificationItemHeight = 88;
+
+  int visibleCount = 0;
+
+  Notification visible[NOTIFICATIONS_PER_PAGE];
+
+  xSemaphoreTake(notificationsMutex, portMAX_DELAY);
+  visibleCount = (notificationCount > NOTIFICATIONS_PER_PAGE) ? NOTIFICATIONS_PER_PAGE : notificationCount;
+  for (int i = 0; i < visibleCount; i++) {
+    visible[i] = notifications[i];
+  }
+  xSemaphoreGive(notificationsMutex);
+
+  for (int i = 0; i < visibleCount; i++) {
+    draw_notification_item(notificationListTop + (notificationItemHeight * i), visible[i].app, visible[i].title, visible[i].message, visible[i].time, visible[i].isNew);
+  }
+  int emptyY = notificationListTop + (notificationItemHeight * visibleCount);
+  int listEndY = notificationListTop + (notificationItemHeight * NOTIFICATIONS_PER_PAGE);
+  int messageY = (((notificationListTop + listEndY) / 2) - 16) & ~1;
+  gfx->fillRect(0, emptyY, LCD_WIDTH, listEndY - emptyY, BLACK);  // apaga a faixa inteira entre a última foto e o fim da lista
+  if (visibleCount == 0) {
+    draw_centered_text("SEM NOTIFICACOES", messageY, 4, colorGrey);
+  }
 }

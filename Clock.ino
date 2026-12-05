@@ -130,6 +130,9 @@ const int NOTIFICATION_MESSAGE_SIZE = 64;                          // capacidade
 const int NOTIFICATION_TIME_SIZE = 6;                              // "HH:MM" (5 letras + '\0')
 const int MAX_NOTIFICATIONS = 9;                                   // quantas notificações a lista guarda
 int notificationCount = 0;                                         // quantidade de notificações armazenadas
+const int NOTIFICATIONS_PER_PAGE = 3;                              // quantas notificações cabem na tela de uma vez
+SemaphoreHandle_t notificationsMutex = nullptr;                    // chave da lista de notificações: só uma tarefa mexe por vez
+volatile bool notificationsUpdatePending = false;                  // indica que há notificações aguardando atualização na tela
 
 // Uma notificação do iPhone, do jeito que aparece na lista
 struct Notification {
@@ -404,6 +407,14 @@ void loop() {
 
   // Pede os detalhes das notificações que chegaram
   process_ancs_queue();
+
+  // Mostra as notificações
+  if (notificationsUpdatePending) {
+    notificationsUpdatePending = false;
+    if (currentPage == NOTIFICATION_PAGE_ID) {
+      show_notification_list();
+    }
+  }
 
   // Mostra as informações da música
   if (mediaUpdatePending && ((millis() - lastMediaUpdateTime) >= MEDIA_DEBOUNCE_MS)) {

@@ -78,7 +78,16 @@ void check_server_task(void *parameter) {
     }
     serverCheckPending = false;
     uint16_t ledColor = colorGrey;
+    if (iphoneConnHandle == BLE_HS_CONN_HANDLE_NONE) {
+      NimBLEDevice::stopAdvertising();
+    }
     const char *status = check_server();
+    if (iphoneConnHandle == BLE_HS_CONN_HANDLE_NONE) {
+      bool advertisingRestarted = NimBLEDevice::startAdvertising();
+      if (!advertisingRestarted) {
+        USBSerial.printf("(%lu) [BLE] Failed to restart advertising.\n", millis());
+      }
+    }
     if (strcmp(status, "ONLINE") == 0) {  // as letras são iguais?
       ledColor = colorGreen;
     } else if (strcmp(status, "OFFLINE") == 0) {

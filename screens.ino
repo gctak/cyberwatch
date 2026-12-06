@@ -72,6 +72,9 @@ void show_navigation_arrows() {
 }
 
 void show_clock_page() {
+  if (currentPage == NOTIFICATION_PAGE_ID) {
+    mark_visible_notifications_read();
+  }
   currentPage = CLOCK_PAGE_ID;
   gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
   show_date();
@@ -197,4 +200,13 @@ void show_notification_list() {
   if (visibleCount == 0) {
     draw_centered_text("SEM NOTIFICACOES", messageY, 4, colorGrey);
   }
+}
+
+void mark_visible_notifications_read() {
+  xSemaphoreTake(notificationsMutex, portMAX_DELAY);
+  int visibleCount = (notificationCount > NOTIFICATIONS_PER_PAGE) ? NOTIFICATIONS_PER_PAGE : notificationCount;
+  for (int i = 0; i < visibleCount; i++) {
+    notifications[i].isNew = false;
+  }
+  xSemaphoreGive(notificationsMutex);
 }

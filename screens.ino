@@ -208,6 +208,7 @@ void show_notification_list() {
   if (visibleCount == 0) {
     draw_centered_text("SEM NOTIFICACOES", messageY, 4, colorGrey);
   }
+  draw_page_indicator(lastPageIndex + 1, notificationPageIndex);
 }
 
 void mark_visible_notifications_read() {
@@ -236,5 +237,21 @@ void update_notification_bell() {
     gfx->setTextColor(colorRed, BLACK);
     gfx->setCursor(224, 86);
     gfx->print(newCount);
+  }
+}
+
+void draw_page_indicator(int pageCount, int currentIndex) {
+  const int squareSize = 10;
+  const int squareGap = 8;
+  const int squareY = 440;
+  gfx->fillRect(0, squareY, LCD_WIDTH, squareSize, BLACK);
+  if (pageCount <= 1) {
+    return;
+  }
+  int rowWidth = (pageCount * squareSize) + ((pageCount - 1) * squareGap);
+  int firstX = ((LCD_WIDTH - rowWidth) / 2) & ~1;
+  for (int i = 0; i < pageCount; i++) {
+    int squareX = firstX + i * (squareSize + squareGap);
+    gfx->fillRect(squareX, squareY, squareSize, squareSize, (i == currentIndex) ? (colorWhite) : (colorGrey));
   }
 }

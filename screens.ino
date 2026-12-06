@@ -74,6 +74,8 @@ void show_navigation_arrows() {
 void show_clock_page() {
   if (currentPage == NOTIFICATION_PAGE_ID) {
     mark_visible_notifications_read();
+    notificationPageIndex = 0;
+    furthestPageIndex = 0;
   }
   currentPage = CLOCK_PAGE_ID;
   gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
@@ -179,17 +181,23 @@ void show_notification_list() {
   const int notificationListTop = 160;
   const int notificationItemHeight = 88;
 
-  int visibleCount = 0;
-
   Notification visible[NOTIFICATIONS_PER_PAGE];
 
   xSemaphoreTake(notificationsMutex, portMAX_DELAY);
-  visibleCount = (notificationCount > NOTIFICATIONS_PER_PAGE) ? NOTIFICATIONS_PER_PAGE : notificationCount;
+  int lastPageIndex = (notificationCount - 1) / NOTIFICATIONS_PER_PAGE;
+  if (notificationPageIndex > lastPageIndex) {
+    notificationPageIndex = lastPageIndex;  // a página sumiu: volta pra última que existe
+  }
+  if (notificationPageIndex > furthestPageIndex) {  // se a página de agora passou da mais longe, atualiza
+    furthestPageIndex = notificationPageIndex;
+  }
+  int firstIndex = notificationPageIndex * NOTIFICATIONS_PER_PAGE;
+  int remaining = notificationCount - firstIndex;
+  int visibleCount = (remaining > NOTIFICATIONS_PER_PAGE) ? NOTIFICATIONS_PER_PAGE : remaining;  // se sobra mais do que cabem, mostra o limite; senão, mostra quantas sobram
   for (int i = 0; i < visibleCount; i++) {
-    visible[i] = notifications[i];
+    visible[i] = notifications[firstIndex + i];
   }
   xSemaphoreGive(notificationsMutex);
-
   for (int i = 0; i < visibleCount; i++) {
     draw_notification_item(notificationListTop + (notificationItemHeight * i), visible[i].app, visible[i].title, visible[i].message, visible[i].time, visible[i].isNew);
   }
@@ -204,8 +212,9 @@ void show_notification_list() {
 
 void mark_visible_notifications_read() {
   xSemaphoreTake(notificationsMutex, portMAX_DELAY);
-  int visibleCount = (notificationCount > NOTIFICATIONS_PER_PAGE) ? NOTIFICATIONS_PER_PAGE : notificationCount;
-  for (int i = 0; i < visibleCount; i++) {
+  int seenCount = (furthestPageIndex + 1) * NOTIFICATIONS_PER_PAGE;  // quantas passaram pela tela
+  int markCount = (notificationCount > seenCount) ? seenCount : notificationCount;
+  for (int i = 0; i < markCount; i++) {
     notifications[i].isNew = false;
   }
   xSemaphoreGive(notificationsMutex);

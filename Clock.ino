@@ -133,6 +133,8 @@ int notificationCount = 0;                                         // quantidade
 const int NOTIFICATIONS_PER_PAGE = 3;                              // quantas notificações cabem na tela de uma vez
 SemaphoreHandle_t notificationsMutex = nullptr;                    // chave da lista de notificações: só uma tarefa mexe por vez
 volatile bool notificationsUpdatePending = false;                  // indica que há notificações aguardando atualização na tela
+int notificationPageIndex = 0;                                     // índice da página de notificações atualmente exibida
+int furthestPageIndex = 0;                                         // a página mais longe que foi vista desde que a página de notificações abriu
 
 // Uma notificação do iPhone, do jeito que aparece na lista
 struct Notification {
@@ -341,6 +343,14 @@ void loop() {
       show_notification_page();
     } else if (swipedUp && (currentPage == NOTIFICATION_PAGE_ID) && screenOn) {
       show_clock_page();
+    } else if (swipedRight && (currentPage == NOTIFICATION_PAGE_ID) && screenOn) {
+      if (notificationPageIndex > 0) {
+        notificationPageIndex--;
+        show_notification_list();
+      }
+    } else if (swipedLeft && (currentPage == NOTIFICATION_PAGE_ID) && screenOn) {
+      notificationPageIndex++;
+      show_notification_list();
     }
 #if SERVER_MONITOR_ENABLED
     else if (swipedLeft && (currentPage == SERVER_PAGE_ID) && screenOn) {

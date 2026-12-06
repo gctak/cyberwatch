@@ -254,7 +254,6 @@ void on_ancs_data_source(NimBLERemoteCharacteristic* pChar, uint8_t* pData, size
     }
     pos += 3 + attrLen;
   }
-  USBSerial.printf("(%lu) [ANCS] Notification stored | App: %s | Title: %s | Message: %s | Time: %s\n", millis(), notifications[index].app, notifications[index].title, notifications[index].message, notifications[index].time);
   xSemaphoreGive(notificationsMutex);
   notificationsUpdatePending = true;
 }
@@ -278,7 +277,6 @@ void on_ancs_notification_source(NimBLERemoteCharacteristic* pChar, uint8_t* pDa
     USBSerial.printf("(%lu) [ANCS] Queue full, notification dropped | UID: %" PRIu32 "\n", millis(), uid);
     return;
   }
-  USBSerial.printf("(%lu) [ANCS] Event queued | UID: %" PRIu32 " | Type: %s\n", millis(), uid, notif.isRemoval ? "REMOVED" : (notif.isNew ? "NEW" : "OLD"));
 }
 
 void setup_ancs(NimBLEClient* pClient) {
@@ -376,7 +374,6 @@ void process_ancs_queue() {
       USBSerial.printf("(%lu) [ANCS] Failed to request notification details | UID: %" PRIu32 "\n", millis(), notif.uid);
       continue;
     }
-    USBSerial.printf("(%lu) [ANCS] Notification details requested | UID: %" PRIu32 "\n", millis(), notif.uid);
   }
 }
 

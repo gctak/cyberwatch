@@ -162,6 +162,8 @@ bool is_touch_inside(int touchX, int touchY, int centerX, int centerY, int halfS
 void setup(void) {
   USBSerial.begin(115200);
 
+  notificationsMutex = xSemaphoreCreateMutex();
+
 #ifdef GFX_EXTRA_PRE_INIT
   GFX_EXTRA_PRE_INIT();
 #endif
@@ -413,6 +415,8 @@ void loop() {
     notificationsUpdatePending = false;
     if (currentPage == NOTIFICATION_PAGE_ID) {
       show_notification_list();
+    } else if (currentPage == CLOCK_PAGE_ID) {
+      update_notification_bell();
     }
   }
 

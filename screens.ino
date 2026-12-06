@@ -60,7 +60,7 @@ void show_battery(int percent, bool chargingState) {
 
 void show_navigation_arrows() {
   draw_arrow_up(198, 70, colorGrey);
-  draw_bell_icon(196, 86, colorGrey);
+  update_notification_bell();
   draw_arrow_down(198, 466, colorGrey);
   draw_gear_icon(196, 440, colorGrey);
 #if SERVER_MONITOR_ENABLED
@@ -209,4 +209,23 @@ void mark_visible_notifications_read() {
     notifications[i].isNew = false;
   }
   xSemaphoreGive(notificationsMutex);
+}
+
+void update_notification_bell() {
+  xSemaphoreTake(notificationsMutex, portMAX_DELAY);
+  int newCount = 0;
+  for (int i = 0; i < notificationCount; i++) {
+    if (notifications[i].isNew) {
+      newCount++;
+    }
+  }
+  xSemaphoreGive(notificationsMutex);
+  draw_bell_icon(196, 86, (newCount > 0) ? colorRed : colorGrey);
+  gfx->fillRect(224, 86, 10, 16, BLACK);
+  if (newCount > 0) {
+    gfx->setTextSize(2);
+    gfx->setTextColor(colorRed, BLACK);
+    gfx->setCursor(224, 86);
+    gfx->print(newCount);
+  }
 }

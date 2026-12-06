@@ -431,7 +431,6 @@ class ServerCallbacks : public NimBLEServerCallbacks {
 
 void setup_ble() {
   ancsUidQueue = xQueueCreate(16, sizeof(AncsNotification));
-  notificationsMutex = xSemaphoreCreateMutex();
   // etapa 1 = liga o BLE com o nome CYBERWATCH e define as regras de segurança (mostra senha na tela, exige vínculo, autenticação e conexão segura)
   NimBLEDevice::init("CYBERWATCH");
   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_ONLY);

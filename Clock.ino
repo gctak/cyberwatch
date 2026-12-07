@@ -71,6 +71,7 @@ const int CLOCK_PAGE_ID = 0;
 const int SERVER_PAGE_ID = 1;
 const int MEDIA_PAGE_ID = 2;
 const int NOTIFICATION_PAGE_ID = 3;
+const int SETTINGS_PAGE_ID = 4;
 
 // Variáveis do relógio
 uint16_t colorGreen = gfx->color565(0x30, 0xD1, 0x58);
@@ -135,6 +136,7 @@ SemaphoreHandle_t notificationsMutex = nullptr;                    // chave da l
 volatile bool notificationsUpdatePending = false;                  // indica que há notificações aguardando atualização na tela
 int notificationPageIndex = 0;                                     // índice da página de notificações atualmente exibida
 int furthestPageIndex = 0;                                         // a página mais longe que foi vista desde que a página de notificações abriu
+bool notificationWakePending = false;                              // indica se a tela precisa ser acesa devido à chegada de uma nova notificação
 
 // Uma notificação do iPhone, do jeito que aparece na lista
 struct Notification {
@@ -146,6 +148,29 @@ struct Notification {
   char message[NOTIFICATION_MESSAGE_SIZE];  // mensagem, ex.: "Opa, tudo bem?"
   char time[NOTIFICATION_TIME_SIZE];        // hora em que chegou, ex.: "20:12"
 };
+
+// tipos de interação das opções de configuração
+enum SettingType {
+  SETTING_TYPE_TOGGLE,  // alterna entre ativado e desativado
+  SETTING_TYPE_SLIDER   // abre o controle deslizante
+};
+
+// representa uma opção da tela de configurações
+struct SettingRow {
+  const char *label;  // nome exibido na tela
+  SettingType type;       // tipo de interação da opção
+  int value;          // valor atual da configuração
+  int minValue;       // valor mínimo permitido
+  int maxValue;       // valor máximo permitido
+};
+
+SettingRow settings[] = {
+  { "BLUETOOTH", SETTING_TYPE_TOGGLE, 1, 0, 1 },
+  { "VOLUME", SETTING_TYPE_SLIDER, 60, 0, 100 },
+  { "BRILHO", SETTING_TYPE_SLIDER, 100, 20, 100 }
+};
+
+const int SETTINGS_COUNT = sizeof(settings) / sizeof(settings[0]);
 
 Notification notifications[MAX_NOTIFICATIONS];  // notificações armazenadas
 
@@ -230,14 +255,14 @@ void setup(void) {
 
 void loop() {
   // Dorme enquanto a tela está apagada e o iPhone não está conectado (acorda com toque ou a cada 2s; se estiver conectado, fica acordado pra não perder a conexão)
-  if (!screenOn && (iphoneConnHandle == BLE_HS_CONN_HANDLE_NONE)) {
+  /*if (!screenOn && (iphoneConnHandle == BLE_HS_CONN_HANDLE_NONE)) {
     esp_sleep_enable_timer_wakeup(2000000ULL);                    // acorda depois de 2s
     gpio_wakeup_enable((gpio_num_t)TP_INT, GPIO_INTR_LOW_LEVEL);  // acorda quando o pino do toque for pra LOW
     esp_sleep_enable_gpio_wakeup();                               // liga o "despertador por pino"
     esp_light_sleep_start();                                      // dorme aqui... e continua desta linha ao acordar
     gpio_wakeup_disable((gpio_num_t)TP_INT);                      // desliga o "despertador por pino"
     gpio_set_intr_type((gpio_num_t)TP_INT, GPIO_INTR_NEGEDGE);    // volta a avisar só no momento em que vai pra LOW
-  }
+  }*/
 
   // Cuida dos toques
   if (FT3168->IIC_Interrupt_Flag) {           // a bandeirinha do chip está levantada?
@@ -351,6 +376,10 @@ void loop() {
     } else if (swipedLeft && (currentPage == NOTIFICATION_PAGE_ID) && screenOn) {
       notificationPageIndex++;
       show_notification_list();
+    } else if (swipedUp && (currentPage == CLOCK_PAGE_ID) && screenOn) {
+      show_settings_page();
+    } else if (swipedDown && (currentPage == SETTINGS_PAGE_ID) && screenOn) {
+      show_clock_page();
     }
 #if SERVER_MONITOR_ENABLED
     else if (swipedLeft && (currentPage == SERVER_PAGE_ID) && screenOn) {
@@ -385,18 +414,7 @@ void loop() {
       if (!screenOn) {
         gfx->displayOn();
         screenOn = true;
-        if (currentPage == CLOCK_PAGE_ID) {
-          show_clock_page();
-        } else if (currentPage == MEDIA_PAGE_ID) {
-          show_media_page();
-        } else if (currentPage == NOTIFICATION_PAGE_ID) {
-          show_notification_page();
-        }
-#if SERVER_MONITOR_ENABLED
-        else if (currentPage == SERVER_PAGE_ID) {
-          show_server_page();
-        }
-#endif
+        show_current_page();
         show_status_bar();
       }
       play_power_up();
@@ -428,6 +446,17 @@ void loop() {
     } else if (currentPage == CLOCK_PAGE_ID) {
       update_notification_bell();
     }
+  }
+
+  if (notificationWakePending) {
+    notificationWakePending = false;
+    if (!screenOn) {
+      gfx->displayOn();
+      screenOn = true;
+      show_current_page();
+      show_status_bar();
+    }
+    lastScreenRefresh = millis();
   }
 
   // Mostra as informações da música

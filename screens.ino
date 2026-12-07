@@ -255,3 +255,68 @@ void draw_page_indicator(int pageCount, int currentIndex) {
     gfx->fillRect(squareX, squareY, squareSize, squareSize, (i == currentIndex) ? (colorWhite) : (colorGrey));
   }
 }
+
+void show_current_page() {
+  if (currentPage == CLOCK_PAGE_ID) {
+    show_clock_page();
+  } else if (currentPage == MEDIA_PAGE_ID) {
+    show_media_page();
+  } else if (currentPage == NOTIFICATION_PAGE_ID) {
+    show_notification_page();
+  }
+#if SERVER_MONITOR_ENABLED
+  else if (currentPage == SERVER_PAGE_ID) {
+    show_server_page();
+  }
+#endif
+}
+
+void draw_setting_row(int i) {
+  const int fontSize = 2;
+  const int firstY = 170;
+  const int gap = 28;
+  const int margin = 30;
+  const int separatorHeigth = 2;
+  const int textHeigth = 7 * fontSize;
+  const int rowHeigth = textHeigth + 2 * gap + separatorHeigth;
+  const int maxWidth = 23 * fontSize;
+  const int rightEdge = LCD_WIDTH - margin;
+
+  const char* text;
+  char percentText[5];
+
+  if (settings[i].type == SETTING_TYPE_TOGGLE) {
+    text = settings[i].value == 0 ? "OFF" : "ON";
+  } else {
+    snprintf(percentText, sizeof(percentText), "%d%%", settings[i].value);
+    text = percentText;
+  }
+
+  int textWidth = (6 * strlen(text) - 1) * fontSize;
+  int textX = rightEdge - textWidth;
+  int y = firstY + i * rowHeigth;
+
+  gfx->fillRect(rightEdge - maxWidth, y, maxWidth, 8 * fontSize, BLACK);
+
+  gfx->setTextSize(fontSize);
+  gfx->setTextColor(colorWhite);
+  gfx->setCursor(textX, y);
+  gfx->print(text);
+  gfx->setCursor(margin, y);
+  gfx->print(settings[i].label);
+  if (i == (SETTINGS_COUNT - 1)) {
+    return;
+  }
+  gfx->fillRect(margin, y + textHeigth + gap, LCD_WIDTH - margin * 2, separatorHeigth, colorGrey);
+}
+
+void show_settings_page() {
+  currentPage = SETTINGS_PAGE_ID;
+  gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
+  draw_arrow_down(198, 466, colorGrey);
+  draw_centered_text("AJUSTES", 100, 4, colorWhite);
+
+  for (int i = 0; i < SETTINGS_COUNT; i++) {
+    draw_setting_row(i);
+  }
+}

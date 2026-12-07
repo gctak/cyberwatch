@@ -353,6 +353,9 @@ void process_ancs_queue() {
     }
     xSemaphoreGive(notificationsMutex);
     notificationsUpdatePending = true;
+    if (notif.isNew) {
+      notificationWakePending = true;
+    }
     // pede os detalhes pro iPhone
     uint8_t ancsDetailsRequest[] = {
       0,                                    // comando: "me manda os atributos"

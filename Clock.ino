@@ -158,7 +158,7 @@ enum SettingType {
 // representa uma opção da tela de configurações
 struct SettingRow {
   const char *label;  // nome exibido na tela
-  SettingType type;       // tipo de interação da opção
+  SettingType type;   // tipo de interação da opção
   int value;          // valor atual da configuração
   int minValue;       // valor mínimo permitido
   int maxValue;       // valor máximo permitido
@@ -173,6 +173,16 @@ SettingRow settings[] = {
 const int SETTINGS_COUNT = sizeof(settings) / sizeof(settings[0]);
 
 Notification notifications[MAX_NOTIFICATIONS];  // notificações armazenadas
+
+const int SETTINGS_FONT_SIZE = 2;
+const int SETTINGS_FIRST_Y = 170;
+const int SETTINGS_GAP = 28;
+const int SETTINGS_MARGIN = 30;
+const int SETTINGS_SEPARATOR_HEIGHT = 2;
+const int SETTINGS_TEXT_HEIGHT = 7 * SETTINGS_FONT_SIZE;
+const int SETTINGS_ROW_HEIGHT = SETTINGS_TEXT_HEIGHT + 2 * SETTINGS_GAP + SETTINGS_SEPARATOR_HEIGHT;
+const int SETTINGS_MAX_WIDTH = 23 * SETTINGS_FONT_SIZE;
+const int SETTINGS_RIGHT_EDGE = LCD_WIDTH - SETTINGS_MARGIN;
 
 int read_touch_x() {
   return FT3168->IIC_Read_Device_Value(FT3168->Arduino_IIC_Touch::Value_Information::TOUCH_COORDINATE_X);
@@ -380,6 +390,8 @@ void loop() {
       show_settings_page();
     } else if (swipedDown && (currentPage == SETTINGS_PAGE_ID) && screenOn) {
       show_clock_page();
+    } else if (isTap && (currentPage == SETTINGS_PAGE_ID) && screenOn) {
+      handle_settings_tap(xStart, yStart);
     }
 #if SERVER_MONITOR_ENABLED
     else if (swipedLeft && (currentPage == SERVER_PAGE_ID) && screenOn) {

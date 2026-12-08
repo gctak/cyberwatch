@@ -272,42 +272,41 @@ void show_current_page() {
 }
 
 void draw_setting_row(int i) {
-  const int fontSize = 2;
-  const int firstY = 170;
-  const int gap = 28;
-  const int margin = 30;
-  const int separatorHeigth = 2;
-  const int textHeigth = 7 * fontSize;
-  const int rowHeigth = textHeigth + 2 * gap + separatorHeigth;
-  const int maxWidth = 23 * fontSize;
-  const int rightEdge = LCD_WIDTH - margin;
-
   const char* text;
   char percentText[5];
+  uint16_t textColor = colorWhite;
 
   if (settings[i].type == SETTING_TYPE_TOGGLE) {
     text = settings[i].value == 0 ? "OFF" : "ON";
+    textColor = (settings[i].value == 0) ? colorRed : colorGreen;
   } else {
     snprintf(percentText, sizeof(percentText), "%d%%", settings[i].value);
     text = percentText;
   }
 
-  int textWidth = (6 * strlen(text) - 1) * fontSize;
-  int textX = rightEdge - textWidth;
-  int y = firstY + i * rowHeigth;
+  int textWidth = (6 * strlen(text) - 1) * SETTINGS_FONT_SIZE;
+  int textX = SETTINGS_RIGHT_EDGE - textWidth;
+  int y = SETTINGS_FIRST_Y + i * SETTINGS_ROW_HEIGHT;
 
-  gfx->fillRect(rightEdge - maxWidth, y, maxWidth, 8 * fontSize, BLACK);
+  gfx->fillRect(SETTINGS_RIGHT_EDGE - SETTINGS_MAX_WIDTH, y, SETTINGS_MAX_WIDTH, 8 * SETTINGS_FONT_SIZE, BLACK);
 
-  gfx->setTextSize(fontSize);
-  gfx->setTextColor(colorWhite);
+  gfx->setTextSize(SETTINGS_FONT_SIZE);
+
+  // desenha o valor da configuração
+  gfx->setTextColor(textColor);
   gfx->setCursor(textX, y);
   gfx->print(text);
-  gfx->setCursor(margin, y);
+
+  // desenha o nome da configuração
+  gfx->setTextColor(colorWhite);
+  gfx->setCursor(SETTINGS_MARGIN, y);
   gfx->print(settings[i].label);
+
   if (i == (SETTINGS_COUNT - 1)) {
     return;
   }
-  gfx->fillRect(margin, y + textHeigth + gap, LCD_WIDTH - margin * 2, separatorHeigth, colorGrey);
+  
+  gfx->fillRect(SETTINGS_MARGIN, y + SETTINGS_TEXT_HEIGHT + SETTINGS_GAP, LCD_WIDTH - SETTINGS_MARGIN * 2, SETTINGS_SEPARATOR_HEIGHT, colorGrey);
 }
 
 void show_settings_page() {
@@ -318,5 +317,22 @@ void show_settings_page() {
 
   for (int i = 0; i < SETTINGS_COUNT; i++) {
     draw_setting_row(i);
+  }
+}
+
+void handle_settings_tap(int xTouch, int yTouch) {
+  if (yTouch < SETTINGS_FIRST_Y) {
+    return;
+  }
+
+  int row = (yTouch - SETTINGS_FIRST_Y) / SETTINGS_ROW_HEIGHT;
+
+  if (row > SETTINGS_COUNT - 1) {
+    return;
+  }
+
+  if (settings[row].type == SETTING_TYPE_TOGGLE) {
+    settings[row].value = !(settings[row].value);
+    draw_setting_row(row);
   }
 }

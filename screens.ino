@@ -263,6 +263,10 @@ void show_current_page() {
     show_media_page();
   } else if (currentPage == NOTIFICATION_PAGE_ID) {
     show_notification_page();
+  } else if (currentPage == SETTINGS_PAGE_ID) {
+    show_settings_page();
+  } else if (currentPage == PASSKEY_PAGE_ID) {
+    show_passkey_page();
   }
 #if SERVER_MONITOR_ENABLED
   else if (currentPage == SERVER_PAGE_ID) {
@@ -357,4 +361,19 @@ void load_settings() {
     settings[i].value = prefs.getInt(settings[i].label, settings[i].value);
   }
   prefs.end();
+}
+
+void show_passkey_page() {
+  currentPage = PASSKEY_PAGE_ID;
+  gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
+
+  const char* title = "PAREAMENTO";
+  const char* instruction = "Digite este codigo no seu iPhone";
+
+  char code[7];
+  snprintf(code, sizeof(code), "%06" PRIu32, passkey);
+  
+  draw_centered_text(title, 100, 4, colorWhite);
+  draw_centered_text(instruction, 216, 2, colorGrey);
+  draw_centered_text(code, 254, 8, colorWhite);
 }

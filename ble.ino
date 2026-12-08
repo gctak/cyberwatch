@@ -407,6 +407,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
 
   void onDisconnect(NimBLEServer* pServer, NimBLEConnInfo& connInfo, int reason) override {
     USBSerial.printf("(%lu) [BLE] Client disconnected | Reason: %d\n", millis(), reason);
+    passkeyHidePending = true;
     cleanup_ble();
     if (settings[SETTING_BLUETOOTH_INDEX].value == 1) {
       // reinicia o advertising somente se o Bluetooth estiver habilitado
@@ -419,8 +420,8 @@ class ServerCallbacks : public NimBLEServerCallbacks {
   }
 
   uint32_t onPassKeyDisplay() override {
-    uint32_t passkey = random(100000, 1000000);
-    USBSerial.printf("Passkey: %06" PRIu32 "\n", passkey);
+    passkey = random(100000, 1000000);
+    passkeyDisplayPending = true;
     return passkey;
   }
 
@@ -436,6 +437,7 @@ class ServerCallbacks : public NimBLEServerCallbacks {
     // sinaliza a atualização do ícone e a busca pelos serviços BLE
     bluetoothIconPending = true;
     servicesSearchPending = true;
+    passkeyHidePending = true;
     USBSerial.printf("(%lu) [BLE] Connection secured | Address: %s | Handle: %u\n", millis(), connInfo.getIdAddress().toString().c_str(), connInfo.getConnHandle());
   }
 
@@ -464,4 +466,5 @@ void enable_ble() {
 void disable_ble() {
   NimBLEDevice::deinit(false);
   cleanup_ble();
+  
 }

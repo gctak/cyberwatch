@@ -69,14 +69,18 @@ int16_t powerUp[9600];  // som de power-up (0,3 s em estéreo)
 const char *WEEKDAYS[] = { "DOM", "SEG", "TER", "QUA", "QUI", "SEX", "SAB" };
 const int BOLT_START[] = { 4, 3, 2, 1, 0, 2, 1, 0 };
 const int BOLT_LEN[] = { 2, 2, 2, 5, 5, 2, 2, 2 };
+
 const int CLOCK_PAGE_ID = 0;
 const int SERVER_PAGE_ID = 1;
 const int MEDIA_PAGE_ID = 2;
 const int NOTIFICATION_PAGE_ID = 3;
 const int SETTINGS_PAGE_ID = 4;
+const int PASSKEY_PAGE_ID = 5;
+
 const int SETTING_BLUETOOTH_INDEX = 0;
 const int SETTING_VOLUME_INDEX = 1;
 const int SETTING_BRIGHTNESS_INDEX = 2;
+
 
 // Variáveis do relógio
 uint16_t colorGreen = gfx->color565(0x30, 0xD1, 0x58);
@@ -199,6 +203,9 @@ const int SETTINGS_ROW_HEIGHT = SETTINGS_TEXT_HEIGHT + 2 * SETTINGS_GAP + SETTIN
 const int SETTINGS_MAX_WIDTH = 23 * SETTINGS_FONT_SIZE;
 const int SETTINGS_RIGHT_EDGE = LCD_WIDTH - SETTINGS_MARGIN;
 const char *SETTINGS_NAMESPACE = "settings";
+volatile uint32_t passkey = 0;
+volatile bool passkeyDisplayPending = false;
+volatile bool passkeyHidePending = false;
 
 int read_touch_x() {
   return FT3168->IIC_Read_Device_Value(FT3168->Arduino_IIC_Touch::Value_Information::TOUCH_COORDINATE_X);
@@ -325,8 +332,12 @@ void loop() {
     lastWarningMillis = millis();
   }
 
-  // Apaga a tela depois de 15s
-  if (screenOn && ((millis() - lastScreenRefresh) > 15000)) {
+  // Apaga a tela depois de 15s (menos na tela do código de pareamento)
+  // Se estiver nas notificações, marca as vistas como lidas e volta pro relógio antes de apagar
+  if (screenOn && ((millis() - lastScreenRefresh) > 15000) && (currentPage != PASSKEY_PAGE_ID)) {
+    if (currentPage == NOTIFICATION_PAGE_ID) {
+      show_clock_page();
+    }
     gfx->displayOff();
     screenOn = false;
   }
@@ -365,6 +376,26 @@ void loop() {
   if (bluetoothIconPending) {
     bluetoothIconPending = false;
     update_bluetooth_icon();
+  }
+
+  // Mostra o código de pareamento
+  if (passkeyDisplayPending) {
+    passkeyDisplayPending = false;
+    show_passkey_page();
+    if (!screenOn) {
+      show_status_bar();
+      gfx->displayOn();
+      screenOn = true;
+    }
+    lastScreenRefresh = millis();
+  }
+
+  // Esconde o código de pareamento e volta pro relógio (só se ele ainda estiver na tela)
+  if (passkeyHidePending) {
+    passkeyHidePending = false;
+    if (currentPage == PASSKEY_PAGE_ID) {
+      show_clock_page();
+    }
   }
 
   // Atualiza o ícone do WiFi
@@ -489,10 +520,10 @@ void loop() {
   if (notificationWakePending) {
     notificationWakePending = false;
     if (!screenOn) {
+      show_clock_page();
+      show_status_bar();
       gfx->displayOn();
       screenOn = true;
-      show_current_page();
-      show_status_bar();
     }
     lastScreenRefresh = millis();
   }

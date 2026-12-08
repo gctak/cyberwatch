@@ -151,7 +151,8 @@ void draw_notification_item(int y, const char* app, const char* title, const cha
   } else {
     snprintf(line, sizeof(line), "%s: %s", title, message);
   }
-
+  // apaga o item antigo antes de desenhar (senão sobra texto de uma notificação mais comprida)
+  gfx->fillRect(margin, y, LCD_WIDTH - (2 * margin), indicatorHeight, BLACK);
   gfx->fillRect(margin, y, indicatorWidth, indicatorHeight, isNew ? colorRed : colorGrey);
 
   gfx->setTextSize(textSize);
@@ -372,7 +373,7 @@ void show_passkey_page() {
 
   char code[7];
   snprintf(code, sizeof(code), "%06" PRIu32, passkey);
-  
+
   draw_centered_text(title, 100, 4, colorWhite);
   draw_centered_text(instruction, 216, 2, colorGrey);
   draw_centered_text(code, 254, 8, colorWhite);

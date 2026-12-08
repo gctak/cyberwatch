@@ -20,7 +20,9 @@
 #include <WiFiClientSecure.h>
 #endif
 #include <NimBLEDevice.h>
+#include <Preferences.h>
 
+Preferences prefs;
 HWCDC USBSerial;
 SensorPCF85063 rtc;
 XPowersPMU power;
@@ -196,6 +198,7 @@ const int SETTINGS_TEXT_HEIGHT = 7 * SETTINGS_FONT_SIZE;
 const int SETTINGS_ROW_HEIGHT = SETTINGS_TEXT_HEIGHT + 2 * SETTINGS_GAP + SETTINGS_SEPARATOR_HEIGHT;
 const int SETTINGS_MAX_WIDTH = 23 * SETTINGS_FONT_SIZE;
 const int SETTINGS_RIGHT_EDGE = LCD_WIDTH - SETTINGS_MARGIN;
+const char *SETTINGS_NAMESPACE = "settings";
 
 int read_touch_x() {
   return FT3168->IIC_Read_Device_Value(FT3168->Arduino_IIC_Touch::Value_Information::TOUCH_COORDINATE_X);
@@ -217,6 +220,9 @@ void setup(void) {
 
   // Cria a fila de eventos de notificações ANCS
   ancsUidQueue = xQueueCreate(16, sizeof(AncsNotification));
+
+  // Carrega os ajustes
+  load_settings();
 
 #ifdef GFX_EXTRA_PRE_INIT
   GFX_EXTRA_PRE_INIT();

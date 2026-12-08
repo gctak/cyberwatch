@@ -333,6 +333,7 @@ void handle_settings_tap(int xTouch, int yTouch) {
 
   if (settings[row].type == SETTING_TYPE_TOGGLE) {
     settings[row].value = !(settings[row].value);
+    save_setting(row);
     draw_setting_row(row);
     if (row == SETTING_BLUETOOTH_INDEX) {
       if (settings[row].value == 0) {
@@ -342,4 +343,18 @@ void handle_settings_tap(int xTouch, int yTouch) {
       }
     }
   }
+}
+
+void save_setting(int index) {
+  prefs.begin(SETTINGS_NAMESPACE, false);
+  prefs.putInt(settings[index].label, settings[index].value);
+  prefs.end();
+}
+
+void load_settings() {
+  prefs.begin(SETTINGS_NAMESPACE, true);
+  for (int i = 0; i < SETTINGS_COUNT; i++) {
+    settings[i].value = prefs.getInt(settings[i].label, settings[i].value);
+  }
+  prefs.end();
 }

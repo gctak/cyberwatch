@@ -80,7 +80,7 @@ const int PASSKEY_PAGE_ID = 5;
 const int SETTING_BLUETOOTH_INDEX = 0;
 const int SETTING_VOLUME_INDEX = 1;
 const int SETTING_BRIGHTNESS_INDEX = 2;
-
+const int SETTING_FORGET_INDEX = 3;
 
 // Variáveis do relógio
 uint16_t colorGreen = gfx->color565(0x30, 0xD1, 0x58);
@@ -171,7 +171,8 @@ QueueHandle_t ancsUidQueue = nullptr;  // fila de notificações esperando ter o
 // tipos de interação das opções de configuração
 enum SettingType {
   SETTING_TYPE_TOGGLE,  // alterna entre ativado e desativado
-  SETTING_TYPE_SLIDER   // abre o controle deslizante
+  SETTING_TYPE_SLIDER,  // abre o controle deslizante
+  SETTING_TYPE_ACTION   // executa uma ação ao tocar
 };
 
 // representa uma opção da tela de configurações
@@ -186,7 +187,8 @@ struct SettingRow {
 SettingRow settings[] = {
   { "BLUETOOTH", SETTING_TYPE_TOGGLE, 1, 0, 1 },
   { "VOLUME", SETTING_TYPE_SLIDER, 60, 0, 100 },
-  { "BRILHO", SETTING_TYPE_SLIDER, 100, 20, 100 }
+  { "BRILHO", SETTING_TYPE_SLIDER, 100, 20, 100 },
+  { "ESQUECER IPHONE", SETTING_TYPE_ACTION }
 };
 
 const int SETTINGS_COUNT = sizeof(settings) / sizeof(settings[0]);

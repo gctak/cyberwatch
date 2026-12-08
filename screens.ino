@@ -284,6 +284,8 @@ void draw_setting_row(int i) {
   if (settings[i].type == SETTING_TYPE_TOGGLE) {
     text = settings[i].value == 0 ? "OFF" : "ON";
     textColor = (settings[i].value == 0) ? colorRed : colorGreen;
+  } else if (settings[i].type == SETTING_TYPE_ACTION) {
+    text = "";
   } else {
     snprintf(percentText, sizeof(percentText), "%d%%", settings[i].value);
     text = percentText;
@@ -294,6 +296,10 @@ void draw_setting_row(int i) {
   int y = SETTINGS_FIRST_Y + i * SETTINGS_ROW_HEIGHT;
 
   gfx->fillRect(SETTINGS_RIGHT_EDGE - SETTINGS_MAX_WIDTH, y, SETTINGS_MAX_WIDTH, 8 * SETTINGS_FONT_SIZE, BLACK);
+
+  if (settings[i].type == SETTING_TYPE_ACTION) {
+    draw_arrow_right(SETTINGS_RIGHT_EDGE - 8, y, colorWhite);
+  }
 
   gfx->setTextSize(SETTINGS_FONT_SIZE);
 
@@ -307,7 +313,8 @@ void draw_setting_row(int i) {
   gfx->setCursor(SETTINGS_MARGIN, y);
   gfx->print(settings[i].label);
 
-  if (i == (SETTINGS_COUNT - 1)) {
+  int lastVisibleRow = (settings[SETTING_BLUETOOTH_INDEX].value == 0) ? (SETTING_FORGET_INDEX - 1) : (SETTINGS_COUNT - 1);
+  if (i == lastVisibleRow) {
     return;
   }
 
@@ -321,6 +328,10 @@ void show_settings_page() {
   draw_centered_text("AJUSTES", 116, 4, colorWhite);
 
   for (int i = 0; i < SETTINGS_COUNT; i++) {
+    if ((settings[SETTING_BLUETOOTH_INDEX].value == 0) && (i == SETTING_FORGET_INDEX)) {
+
+      continue;
+    }
     draw_setting_row(i);
   }
 }
@@ -339,13 +350,15 @@ void handle_settings_tap(int xTouch, int yTouch) {
   if (settings[row].type == SETTING_TYPE_TOGGLE) {
     settings[row].value = !(settings[row].value);
     save_setting(row);
-    draw_setting_row(row);
     if (row == SETTING_BLUETOOTH_INDEX) {
       if (settings[row].value == 0) {
         disable_ble();
       } else {
         enable_ble();
       }
+      show_settings_page();
+    } else {
+      draw_setting_row(row);
     }
   }
 }

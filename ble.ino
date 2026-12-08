@@ -14,14 +14,6 @@ const uint8_t ANCS_EVENT_REMOVED = 2;                              // tipo de ev
 const uint8_t ANCS_CATEGORY_MISSED_CALL = 2;                       // categoria de chamada perdida
 const uint8_t ANCS_FLAG_PRE_EXISTING = 0x04;                       // já existia antes de conectar?
 NimBLERemoteCharacteristic* volatile pAncsControlPoint = nullptr;  // onde o relógio pede os detalhes de uma notificação
-QueueHandle_t ancsUidQueue = nullptr;                              // fila de notificações esperando ter os detalhes pedidos
-// "Bilhetinho" da fila: só o necessário pra pedir os detalhes depois (não confundir com a Notification do Clock.ino, que é a notificação completa)
-struct AncsNotification {
-  uint32_t uid;        // identificador único dado pelo iPhone
-  bool isNew;          // chegou depois de conectar? (as antigas já estavam no iPhone)
-  bool isRemoval;      // indica se o evento é de remoção da notificação
-  uint8_t categoryId;  // identificador da categoria da notificação
-};
 
 // Apps em que o "último pedaço" do identificador não dá um nome bom
 struct AppName {
@@ -389,26 +381,41 @@ void update_bluetooth_icon() {
   }
 }
 
+void cleanup_ble() {
+  iphoneConnHandle = BLE_HS_CONN_HANDLE_NONE;
+  bluetoothIconPending = true;
+  servicesSearchPending = false;
+  pAmsRemoteCommand = nullptr;
+  pAncsControlPoint = nullptr;
+  trackTitle[0] = '\0';
+  trackArtist[0] = '\0';
+  isPlaying = false;
+  mediaUpdatePending = true;
+}
+
 class ServerCallbacks : public NimBLEServerCallbacks {
 
   void onConnect(NimBLEServer* pServer, NimBLEConnInfo& connInfo) override {
-    USBSerial.printf("(%lu) BLE client connected | Address: %s | Handle: %u\n", millis(), connInfo.getIdAddress().toString().c_str(), connInfo.getConnHandle());
+    USBSerial.printf("(%lu) [BLE] Client connected | Address: %s | Handle: %u\n", millis(), connInfo.getIdAddress().toString().c_str(), connInfo.getConnHandle());
+    // solicita a atualização dos parâmetros da conexão BLE
     pServer->updateConnParams(connInfo.getConnHandle(), 24, 48, 0, 180);
-    NimBLEDevice::startSecurity(connInfo.getConnHandle());  // pede ao iPhone para iniciar o pareamento (não espera; o resultado chega no onAuthenticationComplete)
+    // inicia o procedimento de segurança da conexão de forma assíncrona
+    if (!NimBLEDevice::startSecurity(connInfo.getConnHandle())) {
+      USBSerial.printf("(%lu) [BLE] Failed to initiate security procedure.\n", millis());
+    }
   }
 
   void onDisconnect(NimBLEServer* pServer, NimBLEConnInfo& connInfo, int reason) override {
-    USBSerial.printf("(%lu) Client disconnected - start advertising\n", millis());
-    iphoneConnHandle = BLE_HS_CONN_HANDLE_NONE;
-    bluetoothIconPending = true;
-    servicesSearchPending = false;
-    pAmsRemoteCommand = nullptr;
-    pAncsControlPoint = nullptr;
-    trackTitle[0] = '\0';
-    trackArtist[0] = '\0';
-    isPlaying = false;
-    mediaUpdatePending = true;
-    NimBLEDevice::startAdvertising();
+    USBSerial.printf("(%lu) [BLE] Client disconnected | Reason: %d\n", millis(), reason);
+    cleanup_ble();
+    if (settings[SETTING_BLUETOOTH_INDEX].value == 1) {
+      // reinicia o advertising somente se o Bluetooth estiver habilitado
+      if (NimBLEDevice::startAdvertising()) {
+        USBSerial.printf("(%lu) [BLE] Advertising restarted successfully.\n", millis());
+      } else {
+        USBSerial.printf("(%lu) [BLE] Failed to restart advertising.\n", millis());
+      }
+    }
   }
 
   uint32_t onPassKeyDisplay() override {
@@ -418,22 +425,23 @@ class ServerCallbacks : public NimBLEServerCallbacks {
   }
 
   void onAuthenticationComplete(NimBLEConnInfo& connInfo) override {
-    /** Check that encryption was successful, if not we disconnect the client */
+    // verifica se a conexão foi criptografada com sucesso
     if (!connInfo.isEncrypted()) {
+      USBSerial.printf("(%lu) [BLE] Failed to encrypt connection. Disconnecting client.\n", millis());
       NimBLEDevice::getServer()->disconnect(connInfo.getConnHandle());
-      USBSerial.printf("Encrypt connection failed - disconnecting client\n");
       return;
     }
+    // armazena o identificador da conexão com o iPhone
     iphoneConnHandle = connInfo.getConnHandle();
+    // sinaliza a atualização do ícone e a busca pelos serviços BLE
     bluetoothIconPending = true;
     servicesSearchPending = true;
-    USBSerial.printf("(%lu) Secured connection to: %s\n", millis(), connInfo.getIdAddress().toString().c_str());
+    USBSerial.printf("(%lu) [BLE] Connection secured | Address: %s | Handle: %u\n", millis(), connInfo.getIdAddress().toString().c_str(), connInfo.getConnHandle());
   }
 
 } serverCallbacks;
 
-void setup_ble() {
-  ancsUidQueue = xQueueCreate(16, sizeof(AncsNotification));
+void enable_ble() {
   // etapa 1 = liga o BLE com o nome CYBERWATCH e define as regras de segurança (mostra senha na tela, exige vínculo, autenticação e conexão segura)
   NimBLEDevice::init("CYBERWATCH");
   NimBLEDevice::setSecurityIOCap(BLE_HS_IO_DISPLAY_ONLY);
@@ -443,12 +451,17 @@ void setup_ble() {
   pServer = NimBLEDevice::createServer();
 
   // etapa 3 = entrega o atendente (callbacks) pro servidor
-  pServer->setCallbacks(&serverCallbacks);
+  pServer->setCallbacks(&serverCallbacks, false);
 
   // etapa 4 = abre a porta mandando o anúncio pela primeira vez
   NimBLEAdvertising* pAdvertising = NimBLEDevice::getAdvertising();  // letreiro da loja
   pAdvertising->setName("CYBERWATCH");                               // escreve o nome no letreiro
   pAdvertising->enableScanResponse(true);                            // espaço extra de informações que não couberam no anúncio principal
   pAdvertising->start();                                             // abre a porta, mandando o anúncio.
-  USBSerial.printf("(%lu) Advertising Started\n", millis());
+  USBSerial.printf("(%lu) [BLE] Advertising Started\n", millis());
+}
+
+void disable_ble() {
+  NimBLEDevice::deinit(false);
+  cleanup_ble();
 }

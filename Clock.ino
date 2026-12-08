@@ -72,6 +72,9 @@ const int SERVER_PAGE_ID = 1;
 const int MEDIA_PAGE_ID = 2;
 const int NOTIFICATION_PAGE_ID = 3;
 const int SETTINGS_PAGE_ID = 4;
+const int SETTING_BLUETOOTH_INDEX = 0;
+const int SETTING_VOLUME_INDEX = 1;
+const int SETTING_BRIGHTNESS_INDEX = 2;
 
 // Variáveis do relógio
 uint16_t colorGreen = gfx->color565(0x30, 0xD1, 0x58);
@@ -149,6 +152,16 @@ struct Notification {
   char time[NOTIFICATION_TIME_SIZE];        // hora em que chegou, ex.: "20:12"
 };
 
+// "Bilhetinho" da fila: só o necessário pra pedir os detalhes depois (não confundir com a Notification, que é a notificação completa)
+struct AncsNotification {
+  uint32_t uid;        // identificador único dado pelo iPhone
+  bool isNew;          // chegou depois de conectar? (as antigas já estavam no iPhone)
+  bool isRemoval;      // indica se o evento é de remoção da notificação
+  uint8_t categoryId;  // identificador da categoria da notificação
+};
+
+QueueHandle_t ancsUidQueue = nullptr;  // fila de notificações esperando ter os detalhes pedidos
+
 // tipos de interação das opções de configuração
 enum SettingType {
   SETTING_TYPE_TOGGLE,  // alterna entre ativado e desativado
@@ -199,7 +212,11 @@ bool is_touch_inside(int touchX, int touchY, int centerX, int centerY, int halfS
 void setup(void) {
   USBSerial.begin(115200);
 
+  // Cria o mutex para proteger o acesso às notificações
   notificationsMutex = xSemaphoreCreateMutex();
+
+  // Cria a fila de eventos de notificações ANCS
+  ancsUidQueue = xQueueCreate(16, sizeof(AncsNotification));
 
 #ifdef GFX_EXTRA_PRE_INIT
   GFX_EXTRA_PRE_INIT();
@@ -251,8 +268,10 @@ void setup(void) {
 
   wasCharging = power.isCharging();
 
-  // Liga o Bluetooth e começa a anunciar
-  setup_ble();
+  // Liga o Bluetooth e começa a anunciar (caso o Bluetooth esteja ON)
+  if (settings[SETTING_BLUETOOTH_INDEX].value == 1) {
+    enable_ble();
+  }
 
 // Cria a task pra checar o servidor
 #if SERVER_MONITOR_ENABLED
@@ -264,15 +283,16 @@ void setup(void) {
 }
 
 void loop() {
-  // Dorme enquanto a tela está apagada e o iPhone não está conectado (acorda com toque ou a cada 2s; se estiver conectado, fica acordado pra não perder a conexão)
-  /*if (!screenOn && (iphoneConnHandle == BLE_HS_CONN_HANDLE_NONE)) {
+  // Dorme enquanto a tela está apagada e o Bluetooth está desligado nos ajustes
+  // (acorda com toque ou a cada 2s; com o Bluetooth ligado fica acordado, porque dormindo o anúncio para e o iPhone não consegue conectar)
+  if (!screenOn && (settings[SETTING_BLUETOOTH_INDEX].value == 0)) {
     esp_sleep_enable_timer_wakeup(2000000ULL);                    // acorda depois de 2s
     gpio_wakeup_enable((gpio_num_t)TP_INT, GPIO_INTR_LOW_LEVEL);  // acorda quando o pino do toque for pra LOW
     esp_sleep_enable_gpio_wakeup();                               // liga o "despertador por pino"
     esp_light_sleep_start();                                      // dorme aqui... e continua desta linha ao acordar
     gpio_wakeup_disable((gpio_num_t)TP_INT);                      // desliga o "despertador por pino"
     gpio_set_intr_type((gpio_num_t)TP_INT, GPIO_INTR_NEGEDGE);    // volta a avisar só no momento em que vai pra LOW
-  }*/
+  }
 
   // Cuida dos toques
   if (FT3168->IIC_Interrupt_Flag) {           // a bandeirinha do chip está levantada?

@@ -305,7 +305,7 @@ void draw_setting_row(int i) {
   if (i == (SETTINGS_COUNT - 1)) {
     return;
   }
-  
+
   gfx->fillRect(SETTINGS_MARGIN, y + SETTINGS_TEXT_HEIGHT + SETTINGS_GAP, LCD_WIDTH - SETTINGS_MARGIN * 2, SETTINGS_SEPARATOR_HEIGHT, colorGrey);
 }
 
@@ -334,5 +334,12 @@ void handle_settings_tap(int xTouch, int yTouch) {
   if (settings[row].type == SETTING_TYPE_TOGGLE) {
     settings[row].value = !(settings[row].value);
     draw_setting_row(row);
+    if (row == SETTING_BLUETOOTH_INDEX) {
+      if (settings[row].value == 0) {
+        disable_ble();
+      } else {
+        enable_ble();
+      }
+    }
   }
 }

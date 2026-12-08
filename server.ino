@@ -78,11 +78,11 @@ void check_server_task(void *parameter) {
     }
     serverCheckPending = false;
     uint16_t ledColor = colorGrey;
-    if (iphoneConnHandle == BLE_HS_CONN_HANDLE_NONE) {
+    if ((iphoneConnHandle == BLE_HS_CONN_HANDLE_NONE) && (settings[SETTING_BLUETOOTH_INDEX].value == 1)) {
       NimBLEDevice::stopAdvertising();
     }
     const char *status = check_server();
-    if (iphoneConnHandle == BLE_HS_CONN_HANDLE_NONE) {
+    if ((iphoneConnHandle == BLE_HS_CONN_HANDLE_NONE) && (settings[SETTING_BLUETOOTH_INDEX].value == 1)) {
       bool advertisingRestarted = NimBLEDevice::startAdvertising();
       if (!advertisingRestarted) {
         USBSerial.printf("(%lu) [BLE] Failed to restart advertising.\n", millis());

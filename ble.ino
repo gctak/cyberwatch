@@ -15,6 +15,12 @@ const uint8_t ANCS_CATEGORY_MISSED_CALL = 2;                       // categoria 
 const uint8_t ANCS_FLAG_PRE_EXISTING = 0x04;                       // já existia antes de conectar?
 NimBLERemoteCharacteristic* volatile pAncsControlPoint = nullptr;  // onde o relógio pede os detalhes de uma notificação
 
+// solicita o serviço ANCS no pacote principal de advertising BLE
+const uint8_t ANCS_SOLICITATION[] = {
+  0x11,
+  0x15,
+  0xD0, 0x00, 0x2D, 0x12, 0x1E, 0x4B, 0x0F, 0xA4, 0x99, 0x4E, 0xCE, 0xB5, 0x31, 0xF4, 0x05, 0x79
+};
 // Apps em que o "último pedaço" do identificador não dá um nome bom
 struct AppName {
   const char* bundleId;  // o identificador que chega do iPhone
@@ -457,14 +463,18 @@ void enable_ble() {
 
   // etapa 4 = abre a porta mandando o anúncio pela primeira vez
   NimBLEAdvertising* pAdvertising = NimBLEDevice::getAdvertising();  // letreiro da loja
-  pAdvertising->setName("CYBERWATCH");                               // escreve o nome no letreiro
-  pAdvertising->enableScanResponse(true);                            // espaço extra de informações que não couberam no anúncio principal
-  pAdvertising->start();                                             // abre a porta, mandando o anúncio.
+  NimBLEAdvertisementData advData;                                   // envelope vazio do anúncio principal
+  NimBLEAdvertisementData scanData;                                  // envelope vazio do scan response
+  advData.setFlags(BLE_HS_ADV_F_DISC_GEN | BLE_HS_ADV_F_BREDR_UNSUP);
+  advData.addData(ANCS_SOLICITATION, sizeof(ANCS_SOLICITATION));
+  pAdvertising->setAdvertisementData(advData);
+  scanData.setName("CYBERWATCH");
+  pAdvertising->setScanResponseData(scanData);
+  pAdvertising->start();  // abre a porta, mandando o anúncio.
   USBSerial.printf("(%lu) [BLE] Advertising Started\n", millis());
 }
 
 void disable_ble() {
   NimBLEDevice::deinit(false);
   cleanup_ble();
-  
 }

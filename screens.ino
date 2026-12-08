@@ -317,8 +317,8 @@ void draw_setting_row(int i) {
 void show_settings_page() {
   currentPage = SETTINGS_PAGE_ID;
   gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
-  draw_arrow_down(198, 466, colorGrey);
-  draw_centered_text("AJUSTES", 100, 4, colorWhite);
+  draw_arrow_up(198, 70, colorGrey);
+  draw_centered_text("AJUSTES", 116, 4, colorWhite);
 
   for (int i = 0; i < SETTINGS_COUNT; i++) {
     draw_setting_row(i);

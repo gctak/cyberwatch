@@ -194,7 +194,7 @@ const int SETTINGS_COUNT = sizeof(settings) / sizeof(settings[0]);
 Notification notifications[MAX_NOTIFICATIONS];  // notificações armazenadas
 
 const int SETTINGS_FONT_SIZE = 2;
-const int SETTINGS_FIRST_Y = 170;
+const int SETTINGS_FIRST_Y = 190;
 const int SETTINGS_GAP = 28;
 const int SETTINGS_MARGIN = 30;
 const int SETTINGS_SEPARATOR_HEIGHT = 2;

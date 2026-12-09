@@ -268,6 +268,8 @@ void show_current_page() {
     show_settings_page();
   } else if (currentPage == PASSKEY_PAGE_ID) {
     show_passkey_page();
+  } else if (currentPage == FORGET_PAGE_ID) {
+    show_forget_page();
   }
 #if SERVER_MONITOR_ENABLED
   else if (currentPage == SERVER_PAGE_ID) {
@@ -360,6 +362,8 @@ void handle_settings_tap(int xTouch, int yTouch) {
     } else {
       draw_setting_row(row);
     }
+  } else if ((row == SETTING_FORGET_INDEX) && (settings[SETTING_BLUETOOTH_INDEX].value == 1)) {
+    show_forget_page();
   }
 }
 
@@ -390,4 +394,28 @@ void show_passkey_page() {
   draw_centered_text(title, 100, 4, colorWhite);
   draw_centered_text(instruction, 216, 2, colorGrey);
   draw_centered_text(code, 254, 8, colorWhite);
+}
+
+void show_forget_page() {
+  currentPage = FORGET_PAGE_ID;
+  gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
+  draw_centered_text("ESQUECER IPHONE", 116, 4, colorWhite);
+  draw_centered_text("Remover o iPhone pareado?", 228, 2, colorGrey);
+  draw_centered_text("Sera preciso parear de novo.", 252, 2, colorGrey);
+
+  draw_button("CANCELAR", 30, 306, colorWhite);
+  draw_button("ESQUECER", 220, 306, colorRed);
+}
+
+void handle_forget_tap(int x, int y) {
+  if (is_touch_in_rect(x, y, FORGET_CANCEL_X, FORGET_BUTTONS_Y, FORGET_BUTTON_WIDTH, FORGET_BUTTON_HEIGHT)) {
+    show_settings_page();
+  } else if (is_touch_in_rect(x, y, FORGET_CONFIRM_X, FORGET_BUTTONS_Y, FORGET_BUTTON_WIDTH, FORGET_BUTTON_HEIGHT)) {
+    if (iphoneConnHandle != BLE_HS_CONN_HANDLE_NONE) {  //só derruba a conexão se tiver uma
+      pServer->disconnect(iphoneConnHandle);
+    }
+    NimBLEDevice::deleteAllBonds();
+    USBSerial.printf("(%lu) [BLE] All bonds deleted\n", millis());
+    show_settings_page();
+  }
 }

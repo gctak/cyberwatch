@@ -73,3 +73,15 @@ void draw_left_triangle(int x, int y, int h, uint16_t color) {
     gfx->fillRect(x + h - 2 - dx, y + inset, 2, h - (2 * inset), color);
   }
 }
+
+void draw_button(const char* text, int x, int y, uint16_t color) {
+  gfx->fillRect(x, y, FORGET_BUTTON_WIDTH, FORGET_BUTTON_HEIGHT, color);
+  gfx->fillRect(x + 2, y + 2, FORGET_BUTTON_WIDTH - 4, FORGET_BUTTON_HEIGHT - 4, BLACK);
+  int textWidth = ((6 * strlen(text) - 1) * 2);
+  int textX = (x + (FORGET_BUTTON_WIDTH - textWidth) / 2) & ~1;
+  int textY = (y + (FORGET_BUTTON_HEIGHT - 14) / 2) & ~1;
+  gfx->setCursor(textX, textY);
+  gfx->setTextSize(2);
+  gfx->setTextColor(color);
+  gfx->print(text);
+}

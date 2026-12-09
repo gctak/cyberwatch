@@ -76,6 +76,7 @@ const int MEDIA_PAGE_ID = 2;
 const int NOTIFICATION_PAGE_ID = 3;
 const int SETTINGS_PAGE_ID = 4;
 const int PASSKEY_PAGE_ID = 5;
+const int FORGET_PAGE_ID = 6;
 
 const int SETTING_BLUETOOTH_INDEX = 0;
 const int SETTING_VOLUME_INDEX = 1;
@@ -208,6 +209,11 @@ const char *SETTINGS_NAMESPACE = "settings";
 volatile uint32_t passkey = 0;
 volatile bool passkeyDisplayPending = false;
 volatile bool passkeyHidePending = false;
+const int FORGET_BUTTON_WIDTH = 160;
+const int FORGET_BUTTON_HEIGHT = 56;
+const int FORGET_CANCEL_X = 30;    // x do botão CANCELAR
+const int FORGET_CONFIRM_X = 220;  // x do botão ESQUECER
+const int FORGET_BUTTONS_Y = 306;  // y dos dois botões
 
 int read_touch_x() {
   return FT3168->IIC_Read_Device_Value(FT3168->Arduino_IIC_Touch::Value_Information::TOUCH_COORDINATE_X);
@@ -219,6 +225,10 @@ int read_touch_y() {
 
 bool is_touch_inside(int touchX, int touchY, int centerX, int centerY, int halfSize) {
   return (abs(touchX - centerX) <= halfSize) && (abs(touchY - centerY) <= halfSize);
+}
+
+bool is_touch_in_rect(int touchX, int touchY, int rectX, int rectY, int rectWidth, int rectHeight) {
+  return ((touchX >= rectX) && (touchX < (rectWidth + rectX)) && (touchY >= rectY) && (touchY < rectHeight + rectY));
 }
 
 void setup(void) {
@@ -451,6 +461,8 @@ void loop() {
       show_clock_page();
     } else if (isTap && (currentPage == SETTINGS_PAGE_ID) && screenOn) {
       handle_settings_tap(xStart, yStart);
+    } else if (isTap && (currentPage == FORGET_PAGE_ID) && screenOn) {
+      handle_forget_tap(xStart, yStart);
     }
 #if SERVER_MONITOR_ENABLED
     else if (swipedLeft && (currentPage == SERVER_PAGE_ID) && screenOn) {

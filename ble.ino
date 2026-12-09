@@ -30,6 +30,7 @@ struct AppName {
 const AppName KNOWN_APPS[] = {
   { "com.arlo.app", "ARLO" },
   { "com.alibaba.iAliexpress", "ALIEXPRESS" },
+  { "com.duolingo.DuolingoMobile", "DUOLINGO" },
 };
 
 char remove_accent(uint8_t code) {

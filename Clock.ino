@@ -393,12 +393,12 @@ void loop() {
   // Mostra o código de pareamento
   if (passkeyDisplayPending) {
     passkeyDisplayPending = false;
-    show_passkey_page();
     if (!screenOn) {
-      show_status_bar();
       gfx->displayOn();
+      show_status_bar();
       screenOn = true;
     }
+    show_passkey_page();
     lastScreenRefresh = millis();
   }
 
@@ -534,9 +534,9 @@ void loop() {
   if (notificationWakePending) {
     notificationWakePending = false;
     if (!screenOn) {
+      gfx->displayOn();
       show_clock_page();
       show_status_bar();
-      gfx->displayOn();
       screenOn = true;
     }
     lastScreenRefresh = millis();

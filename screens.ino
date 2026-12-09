@@ -417,3 +417,8 @@ void handle_forget_tap(int x, int y) {
     show_settings_page();
   }
 }
+
+void apply_brightness() {
+  int brightness = (255 * settings[SETTING_BRIGHTNESS_INDEX].value) / 100;
+  gfx->setBrightness(brightness);
+}

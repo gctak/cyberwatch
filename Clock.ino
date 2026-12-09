@@ -34,12 +34,12 @@ Arduino_DataBus *bus = new Arduino_ESP32QSPI(
   LCD_SDIO2 /* SDIO2 */, LCD_SDIO3 /* SDIO3 */);
 
 // Traduz os comandos de desenho pro chip da tela (CO5300)
-Arduino_GFX *gfx = new Arduino_CO5300(bus, LCD_RESET /* RST */,
-                                      0 /* rotation */, LCD_WIDTH, LCD_HEIGHT,
-                                      22 /* col_offset1 */,
-                                      0 /* row_offset1 */,
-                                      0 /* col_offset2 */,
-                                      0 /* row_offset2 */);
+Arduino_CO5300 *gfx = new Arduino_CO5300(bus, LCD_RESET /* RST */,
+                                         0 /* rotation */, LCD_WIDTH, LCD_HEIGHT,
+                                         22 /* col_offset1 */,
+                                         0 /* row_offset1 */,
+                                         0 /* col_offset2 */,
+                                         0 /* row_offset2 */);
 
 // Cria o "fio" I2C para conversar com o chip de toque (o mesmo fio do RTC)
 std::shared_ptr<Arduino_IIC_DriveBus> IIC_Bus = std::make_shared<Arduino_HWIIC>(IIC_SDA, IIC_SCL, &Wire);
@@ -243,6 +243,8 @@ void setup(void) {
   // Carrega os ajustes
   load_settings();
 
+
+
 #ifdef GFX_EXTRA_PRE_INIT
   GFX_EXTRA_PRE_INIT();
 #endif
@@ -251,6 +253,9 @@ void setup(void) {
   if (!gfx->begin()) {
     USBSerial.println("gfx->begin() failed!");
   }
+
+  // Aplica o brilho
+  apply_brightness();
 
   gfx->fillScreen(BLACK);
   show_status_bar();

@@ -24,7 +24,7 @@ esp_err_t es8311_codec_init(void) {
 void setup_audio() {
   i2s.setPins(I2S_SCLK, I2S_LRCK, I2S_DSDIN, -1, I2S_MCLK);
   if (!i2s.begin(I2S_MODE_STD, EXAMPLE_SAMPLE_RATE, I2S_DATA_BIT_WIDTH_16BIT, I2S_SLOT_MODE_STEREO, I2S_STD_SLOT_BOTH)) {
-    USBSerial.println("Failed to initialize I2S bus!");
+    USBSerial.printf("(%lu) [AUDIO] Failed to initialize I2S bus!", millis());
     return;
   }
 
@@ -32,10 +32,10 @@ void setup_audio() {
   digitalWrite(PA_CTRL, LOW);
 
   if (es8311_codec_init() != ESP_OK) {
-    USBSerial.println("ES8311 init failed!");
+    USBSerial.printf("(%lu) [AUDIO] Failed to initialize ES8311 codec.\n", millis());
   }
 
-  USBSerial.println("Audio ready");
+  USBSerial.printf("(%lu) [AUDIO] Audio ready", millis());
 
   float angle = 0;
   for (int i = 0; i < 4800; i++) {

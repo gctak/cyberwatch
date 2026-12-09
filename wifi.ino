@@ -17,10 +17,9 @@ bool connect_any() {
   WiFi.setAutoReconnect(false);  // "não insista sozinho"
   bool connected = connect_wifi(HOME_SSID, HOME_PASSWORD) || connect_wifi(HOTSPOT_SSID, HOTSPOT_PASSWORD);
   if (!connected) {
-    USBSerial.println("Wi-Fi connection failed");
-    USBSerial.printf("Status:%d\n", WiFi.status());
+    USBSerial.printf("(%lu) [WIFI] Failed to connect to Wi-Fi | Status: %d\n", millis(), WiFi.status());
   } else {
-    USBSerial.printf("(%lu) Connected to: %s\n", millis(), WiFi.SSID().c_str());
+    USBSerial.printf("(%lu) [WIFI] Connected successfully | SSID: %s\n", millis(), WiFi.SSID().c_str());
   }
 
   wifiIconPending = true;
@@ -55,8 +54,8 @@ void sync_time() {
   }
   if (ntp_attempts < 10) {
     rtc.setDateTime(timeinfo.tm_year + 1900, timeinfo.tm_mon + 1, timeinfo.tm_mday, timeinfo.tm_hour, timeinfo.tm_min, timeinfo.tm_sec);
-    USBSerial.printf("(%lu) Time syncronized successfuly", millis());
+    USBSerial.printf("(%lu) [NTP] Time synchronized successfully.\n", millis());
   } else {
-    USBSerial.println("Failed to synchronize time with NTP server");
+    USBSerial.printf("(%lu) [NTP] Failed to synchronize time with NTP server.\n", millis());
   }
 }

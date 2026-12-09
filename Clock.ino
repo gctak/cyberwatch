@@ -78,6 +78,7 @@ const int NOTIFICATION_PAGE_ID = 3;
 const int SETTINGS_PAGE_ID = 4;
 const int PASSKEY_PAGE_ID = 5;
 const int FORGET_PAGE_ID = 6;
+const int SLIDER_PAGE_ID = 7;
 
 const int SETTING_BLUETOOTH_INDEX = 0;
 const int SETTING_VOLUME_INDEX = 1;
@@ -212,9 +213,15 @@ volatile bool passkeyDisplayPending = false;
 volatile bool passkeyHidePending = false;
 const int FORGET_BUTTON_WIDTH = 160;
 const int FORGET_BUTTON_HEIGHT = 56;
-const int FORGET_CANCEL_X = 30;    // x do botão CANCELAR
-const int FORGET_CONFIRM_X = 220;  // x do botão ESQUECER
-const int FORGET_BUTTONS_Y = 306;  // y dos dois botões
+const int FORGET_CANCEL_X = 30;                                      // x do botão CANCELAR
+const int FORGET_CONFIRM_X = 220;                                    // x do botão ESQUECER
+const int FORGET_BUTTONS_Y = 306;                                    // y dos dois botões
+int sliderIndex = -1;                                                // índice do ajuste aberto no slider (-1 = nenhum)
+const int SLIDER_BAR_Y = 310;                                        // topo da barra
+const int SLIDER_BAR_HEIGHT = 4;                                     // grossura da barra
+const int SLIDER_KNOB_RADIUS = 12;                                   // raio da bolinha
+const int SLIDER_BAR_CENTER = SLIDER_BAR_Y + SLIDER_BAR_HEIGHT / 2;  // centro da barra
+const int SLIDER_TOUCH_MARGIN = 40;
 
 int read_touch_x() {
   return FT3168->IIC_Read_Device_Value(FT3168->Arduino_IIC_Touch::Value_Information::TOUCH_COORDINATE_X);
@@ -350,6 +357,9 @@ void loop() {
     }
     xEnd = read_touch_x();
     yEnd = read_touch_y();
+    if ((currentPage == SLIDER_PAGE_ID) && screenOn && (abs(yStart - SLIDER_BAR_CENTER) <= SLIDER_TOUCH_MARGIN)) {
+      handle_slider_drag(xEnd);
+    }
     lastWarningMillis = millis();
   }
 
@@ -446,6 +456,10 @@ void loop() {
     bool swipedUp = (!isHorizontal) && (yCourse < -MIN_SWIPE_DISTANCE);
     bool swipedDown = (!isHorizontal) && (yCourse > MIN_SWIPE_DISTANCE);
     bool isTap = (!swipedLeft) && (!swipedRight) && (!swipedUp) && (!swipedDown);
+    // Salva o valor do slider ao soltar o dedo (fora da corrente de else if, pra salvar mesmo se o toque virar um deslize)
+    if (currentPage == SLIDER_PAGE_ID) {
+      save_setting(sliderIndex);
+    }
     if (swipedLeft && (currentPage == CLOCK_PAGE_ID) && screenOn) {
       show_media_page();
     } else if (swipedRight && (currentPage == MEDIA_PAGE_ID) && screenOn) {
@@ -472,6 +486,8 @@ void loop() {
       handle_settings_tap(xStart, yStart);
     } else if (isTap && (currentPage == FORGET_PAGE_ID) && screenOn) {
       handle_forget_tap(xStart, yStart);
+    } else if (swipedDown && (currentPage == SLIDER_PAGE_ID) && screenOn) {
+      show_settings_page();
     }
 #if SERVER_MONITOR_ENABLED
     else if (swipedLeft && (currentPage == SERVER_PAGE_ID) && screenOn) {

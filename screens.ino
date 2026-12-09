@@ -7,9 +7,7 @@ void show_date() {
   int width = (chars * 6 - 1) * size;      // largura visível
   int x = ((LCD_WIDTH - width) / 2) & ~1;  // centralizado, par
   int y = 134;                             // y da data = começo das horas − altura da data − espaço
-
   RTC_DateTime datetime = rtc.getDateTime();
-
   gfx->setTextColor(colorRed, BLACK);
   gfx->setTextSize(size);
   gfx->setCursor(x, y);
@@ -23,14 +21,11 @@ void show_time() {
   int hoursY = 180;                         // onde as horas começam
   int x = ((LCD_WIDTH - width) / 2) & ~1;   // metade do que sobra, arredondado pra par
   int minutesY = hoursY + lineHeight + 20;  // começo das horas + altura delas + espaço
-
   RTC_DateTime datetime = rtc.getDateTime();
-
   gfx->setTextColor(colorWhite, BLACK);
   gfx->setTextSize(size);
   gfx->setCursor(x, hoursY);
   gfx->printf("%02d", datetime.getHour());
-
   gfx->setCursor(x, minutesY);
   gfx->printf("%02d", datetime.getMinute());
 }
@@ -42,10 +37,8 @@ void show_status_bar() {
 
 void show_battery(int percent, bool chargingState) {
   int fillWidth = (32 * percent / 100) & ~1;
-
   gfx->fillRect(314, 40, 32, 16, gfx->color565(0x2C, 0x2C, 0x2E));
   gfx->fillRect(346, 44, 4, 8, gfx->color565(0x2C, 0x2C, 0x2E));
-
   if (chargingState) {
     gfx->fillRect(314, 40, fillWidth, 16, colorGreen);
     for (int line = 0; line < 8; line++) {
@@ -136,16 +129,13 @@ void draw_notification_item(int y, const char* app, const char* title, const cha
   const int lineGap = 10;
   const char* lineEnding = "";
   const int separatorGap = 24;
-
   int textX = margin + indicatorWidth + 12;
   int timeWidth = (6 * strlen(time) - 1) * textSize;
   int timeX = (LCD_WIDTH - margin - timeWidth) & ~1;  // começa de forma  a terminar na margem da direita
   int messageY = y + lineHeight + lineGap;
   int indicatorHeight = 2 * lineHeight + lineGap;
   int maxChars = ((LCD_WIDTH - margin - textX) / textSize + 1) / 6;
-
   char line[NOTIFICATION_TITLE_SIZE + NOTIFICATION_MESSAGE_SIZE + 1];  // "título: mensagem" (31 + 2 + 63 + '\0')
-
   if (title[0] == '\0') {
     snprintf(line, sizeof(line), "%s", message);
   } else {
@@ -154,36 +144,27 @@ void draw_notification_item(int y, const char* app, const char* title, const cha
   // apaga o item antigo antes de desenhar (senão sobra texto de uma notificação mais comprida)
   gfx->fillRect(margin, y, LCD_WIDTH - (2 * margin), indicatorHeight, BLACK);
   gfx->fillRect(margin, y, indicatorWidth, indicatorHeight, isNew ? colorRed : colorGrey);
-
   gfx->setTextSize(textSize);
   gfx->setTextColor(colorWhite, BLACK);
   gfx->setCursor(textX, y);
   gfx->print(app);
-
   gfx->setTextColor(colorGrey, BLACK);
   gfx->setCursor(timeX, y);
   gfx->print(time);
-
   gfx->setCursor(textX, messageY);
-
   int lineChars = strlen(line);
-
   if (lineChars > maxChars) {
     lineChars = maxChars - 3;
     lineEnding = "...";
   }
-
   gfx->printf("%.*s%s", lineChars, line, lineEnding);
-
   gfx->fillRect(margin, y + indicatorHeight + separatorGap, LCD_WIDTH - (2 * margin), 2, colorGrey);
 }
 
 void show_notification_list() {
   const int notificationListTop = 160;
   const int notificationItemHeight = 88;
-
   Notification visible[NOTIFICATIONS_PER_PAGE];
-
   xSemaphoreTake(notificationsMutex, portMAX_DELAY);
   int lastPageIndex = (notificationCount - 1) / NOTIFICATIONS_PER_PAGE;
   if (notificationPageIndex > lastPageIndex) {
@@ -270,6 +251,8 @@ void show_current_page() {
     show_passkey_page();
   } else if (currentPage == FORGET_PAGE_ID) {
     show_forget_page();
+  } else if (currentPage == SLIDER_PAGE_ID) {
+    show_slider_page(sliderIndex);
   }
 #if SERVER_MONITOR_ENABLED
   else if (currentPage == SERVER_PAGE_ID) {
@@ -282,7 +265,6 @@ void draw_setting_row(int i) {
   const char* text;
   char percentText[5];
   uint16_t textColor = colorWhite;
-
   if (settings[i].type == SETTING_TYPE_TOGGLE) {
     text = settings[i].value == 0 ? "OFF" : "ON";
     textColor = (settings[i].value == 0) ? colorRed : colorGreen;
@@ -292,34 +274,26 @@ void draw_setting_row(int i) {
     snprintf(percentText, sizeof(percentText), "%d%%", settings[i].value);
     text = percentText;
   }
-
   int textWidth = (6 * strlen(text) - 1) * SETTINGS_FONT_SIZE;
   int textX = SETTINGS_RIGHT_EDGE - textWidth;
   int y = SETTINGS_FIRST_Y + i * SETTINGS_ROW_HEIGHT;
-
   gfx->fillRect(SETTINGS_RIGHT_EDGE - SETTINGS_MAX_WIDTH, y, SETTINGS_MAX_WIDTH, 8 * SETTINGS_FONT_SIZE, BLACK);
-
   if (settings[i].type == SETTING_TYPE_ACTION) {
     draw_arrow_right(SETTINGS_RIGHT_EDGE - 8, y, colorWhite);
   }
-
   gfx->setTextSize(SETTINGS_FONT_SIZE);
-
   // desenha o valor da configuração
   gfx->setTextColor(textColor);
   gfx->setCursor(textX, y);
   gfx->print(text);
-
   // desenha o nome da configuração
   gfx->setTextColor(colorWhite);
   gfx->setCursor(SETTINGS_MARGIN, y);
   gfx->print(settings[i].label);
-
   int lastVisibleRow = (settings[SETTING_BLUETOOTH_INDEX].value == 0) ? (SETTING_FORGET_INDEX - 1) : (SETTINGS_COUNT - 1);
   if (i == lastVisibleRow) {
     return;
   }
-
   gfx->fillRect(SETTINGS_MARGIN, y + SETTINGS_TEXT_HEIGHT + SETTINGS_GAP, LCD_WIDTH - SETTINGS_MARGIN * 2, SETTINGS_SEPARATOR_HEIGHT, colorGrey);
 }
 
@@ -328,7 +302,6 @@ void show_settings_page() {
   gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
   draw_arrow_up(198, 70, colorGrey);
   draw_centered_text("AJUSTES", 116, 4, colorWhite);
-
   for (int i = 0; i < SETTINGS_COUNT; i++) {
     if ((settings[SETTING_BLUETOOTH_INDEX].value == 0) && (i == SETTING_FORGET_INDEX)) {
 
@@ -362,6 +335,8 @@ void handle_settings_tap(int xTouch, int yTouch) {
     }
   } else if ((row == SETTING_FORGET_INDEX) && (settings[SETTING_BLUETOOTH_INDEX].value == 1)) {
     show_forget_page();
+  } else if (settings[row].type == SETTING_TYPE_SLIDER) {
+    show_slider_page(row);
   }
 }
 
@@ -382,13 +357,10 @@ void load_settings() {
 void show_passkey_page() {
   currentPage = PASSKEY_PAGE_ID;
   gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
-
   const char* title = "PAREAMENTO";
   const char* instruction = "Digite este codigo no seu iPhone";
-
   char code[7];
   snprintf(code, sizeof(code), "%06" PRIu32, passkey);
-
   draw_centered_text(title, 100, 4, colorWhite);
   draw_centered_text(instruction, 216, 2, colorGrey);
   draw_centered_text(code, 254, 8, colorWhite);
@@ -400,7 +372,6 @@ void show_forget_page() {
   draw_centered_text("ESQUECER IPHONE", 116, 4, colorWhite);
   draw_centered_text("Remover o iPhone pareado?", 228, 2, colorGrey);
   draw_centered_text("Sera preciso parear de novo.", 252, 2, colorGrey);
-
   draw_button("CANCELAR", 30, 306, colorWhite);
   draw_button("ESQUECER", 220, 306, colorRed);
 }
@@ -423,3 +394,59 @@ void apply_brightness() {
   gfx->setBrightness(brightness);
 }
 
+void show_slider_page(int index) {
+  sliderIndex = index;
+  currentPage = SLIDER_PAGE_ID;
+  gfx->fillRect(0, 60, LCD_WIDTH, LCD_HEIGHT - 60, BLACK);
+  draw_arrow_up(198, 70, colorGrey);
+  draw_centered_text(settings[index].label, 116, 4, colorWhite);
+  char minText[5];
+  snprintf(minText, sizeof(minText), "%d%%", settings[index].minValue);
+  gfx->setTextSize(2);
+  gfx->setTextColor(colorGrey, BLACK);
+  gfx->setCursor(SETTINGS_MARGIN, 330);
+  gfx->print(minText);
+  char maxText[5];
+  snprintf(maxText, sizeof(maxText), "%d%%", settings[index].maxValue);
+  int width = (6 * strlen(maxText) - 1) * 2;
+  gfx->setCursor(SETTINGS_RIGHT_EDGE - width, 330);
+  gfx->print(maxText);
+  draw_slider_value();
+}
+
+void draw_slider_value() {
+  int value = settings[sliderIndex].value;
+  int minValue = settings[sliderIndex].minValue;
+  int maxValue = settings[sliderIndex].maxValue;
+  int width = SETTINGS_RIGHT_EDGE - SETTINGS_MARGIN;
+  int knobX = SETTINGS_MARGIN + (value - minValue) * width / (maxValue - minValue);
+  char valueText[5];
+  snprintf(valueText, sizeof(valueText), "%d%%", value);
+  draw_centered_text(valueText, 200, 8, colorWhite);
+  gfx->fillRect(SETTINGS_MARGIN - SLIDER_KNOB_RADIUS, SLIDER_BAR_CENTER - SLIDER_KNOB_RADIUS, width + 2 * SLIDER_KNOB_RADIUS, 2 * SLIDER_KNOB_RADIUS, BLACK);
+  gfx->fillRect(SETTINGS_MARGIN, SLIDER_BAR_Y, width, SLIDER_BAR_HEIGHT, colorGrey);
+  gfx->fillRect(SETTINGS_MARGIN, SLIDER_BAR_Y, knobX - SETTINGS_MARGIN, SLIDER_BAR_HEIGHT, colorRed);
+  fill_even_circle(knobX, SLIDER_BAR_CENTER, SLIDER_KNOB_RADIUS, colorRed);
+}
+
+void handle_slider_drag(int x) {
+  int value = settings[sliderIndex].value;
+  int minValue = settings[sliderIndex].minValue;
+  int maxValue = settings[sliderIndex].maxValue;
+  int width = SETTINGS_RIGHT_EDGE - SETTINGS_MARGIN;
+
+  int newValue = minValue + (x - SETTINGS_MARGIN) * (maxValue - minValue) / width;
+
+  newValue = constrain(newValue, minValue, maxValue);
+
+  if (newValue == value) {
+    return;
+  }
+  settings[sliderIndex].value = newValue;
+  draw_slider_value();
+  if (sliderIndex == SETTING_BRIGHTNESS_INDEX) {
+    apply_brightness();
+  } else if (sliderIndex == SETTING_VOLUME_INDEX) {
+    apply_volume();
+  }
+}

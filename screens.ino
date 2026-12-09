@@ -339,16 +339,14 @@ void show_settings_page() {
 }
 
 void handle_settings_tap(int xTouch, int yTouch) {
-  if (yTouch < SETTINGS_FIRST_Y) {
+  const int touchTop = SETTINGS_FIRST_Y - SETTINGS_GAP;
+  if (yTouch < touchTop) {
     return;
   }
-
-  int row = (yTouch - SETTINGS_FIRST_Y) / SETTINGS_ROW_HEIGHT;
-
+  int row = (yTouch - touchTop) / SETTINGS_ROW_HEIGHT;
   if (row > SETTINGS_COUNT - 1) {
     return;
   }
-
   if (settings[row].type == SETTING_TYPE_TOGGLE) {
     settings[row].value = !(settings[row].value);
     save_setting(row);

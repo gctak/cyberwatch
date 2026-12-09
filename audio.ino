@@ -2,7 +2,7 @@
 // Licensed under the GNU GPL v3.0. See the LICENSE file for details.
 
 esp_err_t es8311_codec_init(void) {
-  es8311_handle_t es_handle = es8311_create(I2C_NUM, ES8311_ADDRRES_0);
+  es_handle = es8311_create(I2C_NUM, ES8311_ADDRRES_0);
   ESP_RETURN_ON_FALSE(es_handle, ESP_FAIL, TAG, "es8311 create failed");
   const es8311_clock_config_t es_clk = {
     .mclk_inverted = false,
@@ -51,4 +51,12 @@ void play_power_up() {
   i2s.write((uint8_t *)powerUp, sizeof(powerUp));
   delay(50);
   digitalWrite(PA_CTRL, LOW);
+}
+
+void apply_volume() {
+  if (es_handle == nullptr) {
+    USBSerial.printf("(%lu) [AUDIO] Cannot apply volume: codec not initialized\n", millis());
+    return;
+  }
+  es8311_voice_volume_set(es_handle, settings[SETTING_VOLUME_INDEX].value, NULL);
 }

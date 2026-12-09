@@ -422,3 +422,4 @@ void apply_brightness() {
   int brightness = (255 * settings[SETTING_BRIGHTNESS_INDEX].value) / 100;
   gfx->setBrightness(brightness);
 }
+

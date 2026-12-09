@@ -62,6 +62,7 @@ void Arduino_IIC_Touch_Interrupt(void) {
 #define I2C_NUM 0
 
 I2SClass i2s;
+es8311_handle_t es_handle = nullptr;
 const char *TAG = "cyberwatch_audio";
 int16_t powerUp[9600];  // som de power-up (0,3 s em estéreo)
 
@@ -276,6 +277,9 @@ void setup(void) {
 
   // Liga o áudio
   setup_audio();
+
+  // Aplica o volume
+  apply_volume();
 
   // Mostra a data a hora e a bateria
   show_clock_page();

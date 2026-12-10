@@ -3,7 +3,7 @@
 A DIY smartwatch project powered by the ESP32-C6, featuring a custom AMOLED interface, Wi-Fi and Bluetooth LE connectivity, and real-time clock synchronization.
 
 > [!NOTE]
-> **Project Status:** 🚧 Work in progress.
+> **Project Status:** ✅ Version 1.0 complete. New features may be added in the future.
 
 > [!IMPORTANT]
 > CyberWatch is designed to work with **iPhone**. Bluetooth features rely on Apple-specific services
@@ -11,13 +11,13 @@ A DIY smartwatch project powered by the ESP32-C6, featuring a custom AMOLED inte
 
 ## Preview
 
-|             Normal             |                 Charging                  |                   Low battery                   |
-| :----------------------------: | :---------------------------------------: | :---------------------------------------------: |
-| ![Normal](docs/cyberwatch.png) | ![Charging](docs/cyberwatch-charging.png) | ![Low battery](docs/cyberwatch-low-battery.png) |
+|                Clock                |                    Notifications                    |                Music                |
+| :---------------------------------: | :-------------------------------------------------: | :---------------------------------: |
+| ![Clock](docs/cyberwatch-clock.png) | ![Notifications](docs/cyberwatch-notifications.png) | ![Music](docs/cyberwatch-music.png) |
 
-|                 Server: checking                 |                Server: online                |                Server: offline                 |
-| :----------------------------------------------: | :------------------------------------------: | :--------------------------------------------: |
-| ![Checking](docs/cyberwatch-server-checking.png) | ![Online](docs/cyberwatch-server-online.png) | ![Offline](docs/cyberwatch-server-offline.png) |
+|                 Settings                  |                Slider                 |                Server                 |
+| :---------------------------------------: | :-----------------------------------: | :-----------------------------------: |
+| ![Settings](docs/cyberwatch-settings.png) | ![Slider](docs/cyberwatch-slider.png) | ![Server](docs/cyberwatch-server.png) |
 
 ## Hardware
 
@@ -40,14 +40,14 @@ The project uses the following libraries:
 | ---------------- | ------- |
 | Arduino_DriveBus | 1.0.1   |
 | Arduino_GFX      | 1.6.0   |
-| NimBLE-Arduino   | 2.5.2   |
+| NimBLE-Arduino   | 2.6.0   |
 | SensorLib        | 0.3.1   |
 | XPowersLib       | 0.3.0   |
 
 These versions correspond to the libraries currently used during development.
 
 > [!NOTE]
-> Audio playback uses the `ESP_I2S` library, and the server monitor uses `HTTPClient` and `WiFiClientSecure`. All of them are included with the ESP32 Arduino core.
+> Audio playback uses the `ESP_I2S` library, settings are stored with `Preferences`, and the server monitor uses `HTTPClient` and `WiFiClientSecure`. All of them are included with the ESP32 Arduino core.
 
 ### Library Installation
 
@@ -89,6 +89,10 @@ In the Arduino IDE, select the board and set these options under **Tools**:
 > (you will get a `text section exceeds available space in board` error).
 > These options may reset when you reopen the IDE or switch sketches.
 
+> [!WARNING]
+> If **Erase All Flash Before Sketch Upload** is enabled, every upload erases the saved settings
+> (Bluetooth, volume and brightness) and the iPhone pairing.
+
 ## Setup
 
 1. Install the required libraries and configure the ESP32-C6 board in Arduino IDE (see [Board Settings](#board-settings)).
@@ -97,12 +101,48 @@ In the Arduino IDE, select the board and set these options under **Tools**:
 4. Copy `config.example.h` to `config.h` (required, even if you don't use the server monitor).
 5. _(Optional)_ Configure the server monitor in `config.h` (see [Server Monitor](#server-monitor-optional)).
 6. Compile and upload the firmware to the ESP32-C6.
+7. Pair your iPhone (see [Pairing with iPhone](#pairing-with-iphone)).
 
 > [!WARNING]
 > `secrets.h` and `config.h` are ignored by Git and should never be committed to the repository.
 
 > [!TIP]
 > The ESP32-C6 only supports 2.4 GHz Wi-Fi. On iPhone, enable **Maximize Compatibility** in **Settings → Personal Hotspot**.
+
+## Pairing with iPhone
+
+CyberWatch advertises the Apple Notifications Center Service (ANCS), so it shows up directly in the iPhone's Bluetooth settings. No extra app is needed.
+
+1. Make sure Bluetooth is **ON** in the watch settings (swipe up from clock page).
+2. On the iPhone, open **Settings → Bluetooth** and tap **CYBERWATCH** under **Other Devices**.
+3. A 6-digit code appears on the watch. Type it on the iPhone when asked.
+4. Once paired, the Bluetooth icon turns green and the watch returns to the clock page.
+
+After the first pairing, the iPhone reconnects automatically whenever it is nearby.
+
+### Pairing again
+
+Both devices store the pairing keys, so to pair again (for example, after switching phones), the pairing must be removed **on both sides**:
+
+1. On the watch: **Settings → ESQUECER IPHONE → ESQUECER**.
+2. on the iPhone: **Settings → Bluetooth → ⓘ next to CYBERWATCH → Forget This Device**.
+
+if only one side forgets the pairing, the connection fails with `Failed to encrypt connection` in the Serial Monitor.
+
+## Settings
+
+Swipe up from the clock page to open the settings. Swipe downs to return.
+
+| Option          | Type   | Description                                                                               |
+| --------------- | ------ | ----------------------------------------------------------------------------------------- |
+| BLUETOOTH       | Toggle | Turns Bluetooth LE on or off                                                              |
+| VOLUME          | Slider | Speaker volume (0–100%)                                                                   |
+| BRILHO          | Slider | Display brightness (20–100%; the minimum keeps the screen visible)                        |
+| ESQUECER IPHONE | Action | Removes the iPhone pairing, after a confirmation screen (only shown when Bluetooth is ON) |
+
+Tapping a slidder option opens apage where the value is adjusted by dragging the knob. Changes are applied immediately.
+
+All settings are saved in flash memory (NVS) and restored when the watch restarts.
 
 ## Server Monitor (optional)
 
@@ -145,6 +185,10 @@ UI elements are manually positioned using `setCursor(x, y)` from the Arduino_GFX
 > All UI elements use even positions and sizes, and custom helpers (`draw_even_line`, `draw_even_arc`, `fill_even_circle`) draw with 2×2 pixel blocks.
 
 > [!NOTE]
+> `displayOff()` puts the CO5300 controller to sleep, and drawing operations sent while it is asleep are ignored.
+> When waking the screen, always call `displayOn()` **before** drawing the page.
+
+> [!NOTE]
 > The default Arduino_GFX font has no accented characters. Text received from the iPhone
 > (track titles and artists) is shown without accents (e.g. "Coração" → "Coracao"),
 > unsupported symbols are skipped, and long texts are shortened with "...".
@@ -162,20 +206,25 @@ UI elements are manually positioned using `setCursor(x, y)` from the Arduino_GFX
 - Multi-page navigation with swipe gestures and navigation arrows
 - Optional server monitor page (ONLINE / OFFLINE / UNKNOWN / NO NETWORK)
 - Double-tap to wake the display (always returns to the clock page)
-- Automatic screen timeout, reset by any touch or swipe
+- Automatic screen timeout, reset by any touch or swipe (paused while the pairing code is on screen)
 - Battery indicator with charging (green + bolt) and low battery (yellow) states
 - Power-up sound and screen wake when the charger is connected
-- Light sleep while the screen is off and no iPhone is connected (wakes on touch or every 2 s)
+- Light sleep while the screen is off and Bluetooth is turned off in the settings (wakes on touch or every 2 s)
 - Wi-Fi icon shown only while connected
 - Bluetooth LE connection with iPhone (secure pairing, green icon while connected)
-- Music page (swipe left from the clock page): track title, artist and play/pause, previous and next controls via Apple Media Service
+- Shows up in the iPhones's Bluetooth settings for pairing, with the 6-digit pairing code displayed on the watch
+- Notifications page (swipe down from the clock page): list of iPhone notifications via Apple Notification Center Service, with pages and read/unread indicators
+- Notification bell on the clock page with the number of new notifications
+- New notifications wake the screen on the clock page
+- Music page (swipe left from the clock page): track title, artist and play/pause, previous and next controls via Apple Media Service (AMS)
 - "Nada por aqui" shown when nothing is playing
+- Settings page (swipe up from the clock page): Bluetooth toggle, volume and brightness sliders, and forget iPhone, all saved in flash memory
 
 ## Development
 
 CyberWatch is developed using the Arduino framework and C++.
 
-The project is currently under active development, with a focus on building a lightweight, customizable smartwatch interface.
+The first version is complete: a lightweight, customizable smartwatch interface that shows the time, iPhone notifications and music controls, monitors a web server, and stores its own settings. Future updates may include Android support and new pages.
 
 ## Credits
 
